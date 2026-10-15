@@ -1,0 +1,165 @@
+import { useParams, Link } from "react-router-dom";
+import { useState } from "react";
+import { useApp, AppContext } from "../context";
+import { stats, workStatus } from "../domain/rules";
+import { money, date, type Kind } from "../domain/models";
+import { Badge, Metric, Progress } from "../components/UI";
+import Records from "./Records";
+import Schedule from "./Schedule";
+import Reports from "./Reports";
+export default function Work() {
+  const ctx = useApp(),
+    { id } = useParams(),
+    [tab, setTab] = useState("Resumo");
+  const w = ctx.allowed.works.find((w) => w.id === id);
+  if (!w)
+    return (
+      <>
+        <h1>Obra não disponível</h1>
+        <Link to="/obras">Voltar às obras</Link>
+      </>
+    );
+  const scoped = {
+    ...ctx.allowed,
+    works: [w],
+    services: ctx.allowed.services.filter((s) => s.workId === id),
+    measurements: ctx.allowed.measurements.filter((s) => s.workId === id),
+    invoices: ctx.allowed.invoices.filter((s) => s.workId === id),
+    entries: ctx.allowed.entries.filter((s) => s.workId === id),
+    purchases: ctx.allowed.purchases.filter((s) => s.workId === id),
+    history: ctx.allowed.history.filter((s) => s.workId === id),
+  };
+  const s = stats(scoped);
+  const types: Record<string, Kind> = {
+    Serviços: "services",
+    Medições: "measurements",
+    Financeiro: "entries",
+    Compras: "purchases",
+  };
+  return (
+    <AppContext.Provider
+      value={{
+        ...ctx,
+        allowed: scoped,
+        workId: id!,
+        open: (kind, row) =>
+          ctx.open(kind, row || { id: "", name: "", workId: id! }),
+      }}
+    >
+      <Link to="/obras" className="back-link">
+        ← Todas as obras
+      </Link>
+      <div className="page-heading">
+        <div>
+          <div className="eyebrow">
+            {w.code} / {w.client}
+          </div>
+          <h1>{w.name}</h1>
+          <p>
+            {w.address} • {w.owner}
+          </p>
+        </div>
+        <Badge>{workStatus(w, ctx.allowed)}</Badge>
+      </div>
+      <div className="module-tabs">
+        {[
+          "Resumo",
+          "Serviços",
+          "Cronograma",
+          "Medições",
+          "Financeiro",
+          "Compras",
+          "Relatórios",
+          "Histórico",
+        ].map((t) => (
+          <button
+            className={t === tab ? "active" : ""}
+            onClick={() => setTab(t)}
+            key={t}
+          >
+            {t}
+          </button>
+        ))}
+      </div>
+      {tab === "Resumo" ? (
+        <>
+          <div className="metrics">
+            <Metric label="Contratado" value={money(s.contracted)} />
+            <Metric label="Medido" value={money(s.measured)} />
+            <Metric label="Recebido" value={money(s.received)} />
+            <Metric label="Falta receber" value={money(s.pending)} />
+          </div>
+          <section className="panel">
+            <h3>Execução física</h3>
+            <Progress value={s.progress} planned={s.planned} />
+            <p>
+              Planejado {s.planned.toFixed(1)}% • Início {date(w.start)} •
+              Conclusão {date(w.end)}
+            </p>
+            <p>{w.description}</p>
+            {ctx.can("works.edit") && (
+              <button onClick={() => ctx.open("works", w)}>Editar obra</button>
+            )}
+          </section>
+          <div className="metrics compact">
+            <Metric label="Custo orçado" value={money(s.budget)} />
+            <Metric label="Custo comprometido" value={money(s.committed)} />
+            <Metric label="Custo realizado" value={money(s.paid)} />
+            <Metric
+              label="Resultado previsto"
+              value={money(s.forecast)}
+              detail="Contratado − custo orçado"
+            />
+            <Metric
+              label="Resultado realizado de caixa"
+              value={money(s.result)}
+              detail="Recebido − pago"
+            />
+            <Metric
+              label="Margem prevista"
+              value={
+                s.contracted
+                  ? ((s.forecast / s.contracted) * 100).toFixed(1) + "%"
+                  : "—"
+              }
+              detail="Resultado previsto ÷ contratado"
+            />
+          </div>
+          {s.committed > s.budget && (
+            <p className="error">
+              Os custos comprometidos ultrapassam o orçamento em{" "}
+              {money(s.committed - s.budget)}.
+            </p>
+          )}
+        </>
+      ) : types[tab] ? (
+        <Records kind={types[tab]} embedded />
+      ) : tab === "Cronograma" ? (
+        <Schedule />
+      ) : tab === "Relatórios" ? (
+        <Reports />
+      ) : (
+        <section className="panel">
+          <h3>Histórico de alterações</h3>
+          {scoped.history.length ? (
+            scoped.history
+              .slice()
+              .reverse()
+              .map((h) => (
+                <div className="list-row" key={h.id}>
+                  <div>
+                    <strong>{h.name}</strong>
+                    <small>
+                      {date(h.date)} • {h.author || "Dados demonstrativos"}
+                    </small>
+                  </div>
+                </div>
+              ))
+          ) : (
+            <p>As próximas alterações nesta obra aparecerão aqui.</p>
+          )}
+        </section>
+      )}
+    </AppContext.Provider>
+  );
+}
