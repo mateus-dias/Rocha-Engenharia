@@ -7,6 +7,8 @@ import { Badge, Metric, Progress } from "../components/UI";
 import Records from "./Records";
 import Schedule from "./Schedule";
 import Reports from "./Reports";
+import Diary from "./Diary";
+import Budgets from "./Budgets";
 export default function Work() {
   const ctx = useApp(),
     { id } = useParams(),
@@ -22,6 +24,8 @@ export default function Work() {
   const scoped = {
     ...ctx.allowed,
     works: [w],
+    budgets: ctx.allowed.budgets.filter((r) => r.workId === id),
+    diaries: ctx.allowed.diaries.filter((r) => r.workId === id),
     services: ctx.allowed.services.filter((s) => s.workId === id),
     measurements: ctx.allowed.measurements.filter((s) => s.workId === id),
     invoices: ctx.allowed.invoices.filter((s) => s.workId === id),
@@ -43,7 +47,7 @@ export default function Work() {
         allowed: scoped,
         workId: id!,
         open: (kind, row) =>
-          ctx.open(kind, row || { id: "", name: "", workId: id! }),
+          ctx.open(kind, { id: "", name: "", workId: id!, ...row }),
       }}
     >
       <Link to="/obras" className="back-link">
@@ -67,6 +71,8 @@ export default function Work() {
           "Serviços",
           "Cronograma",
           "Medições",
+          "Orçamentos",
+          "Diário",
           "Financeiro",
           "Compras",
           "Relatórios",
@@ -102,12 +108,15 @@ export default function Work() {
             )}
           </section>
           <div className="metrics compact">
-            <Metric label="Custo orçado" value={money(s.budget)} />
+            <Metric
+              label="Custo orçado"
+              value={s.budgetKnown ? money(s.budget) : "A definir"}
+            />
             <Metric label="Custo comprometido" value={money(s.committed)} />
             <Metric label="Custo realizado" value={money(s.paid)} />
             <Metric
               label="Resultado previsto"
-              value={money(s.forecast)}
+              value={s.budgetKnown ? money(s.forecast) : "A definir"}
               detail="Contratado − custo orçado"
             />
             <Metric
@@ -118,14 +127,14 @@ export default function Work() {
             <Metric
               label="Margem prevista"
               value={
-                s.contracted
+                s.contracted && s.budgetKnown
                   ? ((s.forecast / s.contracted) * 100).toFixed(1) + "%"
                   : "—"
               }
               detail="Resultado previsto ÷ contratado"
             />
           </div>
-          {s.committed > s.budget && (
+          {s.budgetKnown && s.committed > s.budget && (
             <p className="error">
               Os custos comprometidos ultrapassam o orçamento em{" "}
               {money(s.committed - s.budget)}.
@@ -136,6 +145,10 @@ export default function Work() {
         <Records kind={types[tab]} embedded />
       ) : tab === "Cronograma" ? (
         <Schedule />
+      ) : tab === "Diário" ? (
+        <Diary />
+      ) : tab === "Orçamentos" ? (
+        <Budgets />
       ) : tab === "Relatórios" ? (
         <Reports />
       ) : (

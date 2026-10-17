@@ -27,7 +27,9 @@ const server = process.env.TEST_URL
       } catch {
         res.setHeader("Content-Type", "text/html");
         res.end(
-          await (await import("node:fs/promises")).readFile((process.env.TEST_DIST || "dist") + "/index.html"),
+          await (
+            await import("node:fs/promises")
+          ).readFile((process.env.TEST_DIST || "dist") + "/index.html"),
         );
       }
     });
@@ -177,7 +179,7 @@ try {
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Exportar CSV" }).click();
   const dl = await downloadPromise;
-  assert.equal(dl.suggestedFilename(), "rocha-relatorio.csv");
+  assert.equal(dl.suggestedFilename(), "rocha-resumo-geral-das-obras.csv");
   ok("Exportação CSV");
   await page.goto(origin + "/obras");
   await page.getByLabel("Pesquisar nesta lista").fill("Obra de teste editada");

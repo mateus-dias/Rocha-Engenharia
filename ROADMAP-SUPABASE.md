@@ -1,18 +1,18 @@
-# Evolução para uma versão de produção
+# Evolução para produção
 
-Nenhuma conexão, chave ou projeto Supabase está incluído neste protótipo.
+Nenhuma conexão Supabase, publicação, domínio ou cobrança foi configurada nesta atualização.
 
-1. Validar com Carlos os serviços, medições, critérios de aprovação, planejamento e relatórios antes de fechar o escopo definitivo.
-2. Criar modelo relacional por empresa: empresas, membros, perfis/permissões, clientes, fornecedores, obras, autorizações de obra, serviços, dependências, pontos de planejamento, registros de avanço, medições, faturamentos, recebíveis, despesas, eventos de quitação, compras e auditoria.
-3. Utilizar bigint para centavos e tipos date para datas de negócio. Preservar quantidade com precisão decimal adequada e UUIDs. Criar chaves estrangeiras, índices, unicidade por empresa/obra e restrições de soma em transações.
-4. Implementar autenticação real por Supabase Auth; remover senhas locais, login demonstrativo e seletor livre de perfis. Provisionar administradores pelo processo autorizado de convite.
-5. Aplicar RLS em todas as tabelas, isolando empresas e obras; validar autorização no backend e no banco. Nunca expor service-role na interface. Testar leitura e escrita entre organizações e perfis.
-6. Substituir o Repository IndexedDB por implementação Supabase e repositórios por entidade. Manter regras puras do domínio e repetir os testes no servidor, dentro de transações que impeçam concorrência e medições acima do contratado.
-7. Registrar cada pagamento parcial como evento individual, com data, valor, reversão e referência. Derivar saldo e fluxo de caixa dos eventos, em vez do campo acumulado demonstrativo.
-8. Manter planos versionados, aditivos aprovados, linha de base de cronograma, histórico imutável de progresso e múltiplos predecessores. Validar redistribuição e efeitos nos sucessores.
-9. Implementar auditoria de usuário/data/antes/depois no servidor; backups, recuperação, exportações e política de retenção. Criar plano de migração dos JSONs locais com relatório de conflitos e validação.
-10. Definir se haverá offline em produção. Se houver, projetar fila local, sincronização, resolução de conflitos, idempotência e indicadores de dados pendentes. Não confundir o cache estático atual com sincronização offline.
-11. Complementar relatórios com XLSX, PDF independente, filtros específicos e totais por período; homologar os documentos A4 com o cliente.
-12. Realizar homologação de acessibilidade, desempenho com volume real, revisão de segurança, testes em aparelhos e navegadores alvo, LGPD e operação de suporte.
+1. Validar com Carlos a importação do modelo recebido e outros modelos dos órgãos com os quais trabalha. Homologar o formulário de diário quando houver um modelo próprio.
+2. Criar estrutura relacional por empresa para usuários, perfis, permissões, obras, serviços, orçamentos importados, versões, linhas de origem, memória, planos de cronograma, diários, fotos, fornecedores, produtos, cotações, compras, medições, faturamentos, recebíveis e eventos de quitação.
+3. Usar precisão decimal para quantitativos e preços unitários de origem; manter valores contratuais e quitações em centavos inteiros. Preservar a reconciliação de BDI e arredondamentos.
+4. Implementar autenticação real; remover o seletor livre de perfis e as senhas demonstrativas. Aplicar isolamento por empresa e obra com RLS e validação no servidor.
+5. Armazenar planilhas e imagens em armazenamento privado, com política de acesso, limites, retenção, backups e URLs autorizadas. Não publicar documentos do cliente como arquivos estáticos abertos.
+6. Substituir o repositório de snapshot por operações transacionais por entidade. Validar no servidor concorrência, idempotência da importação, limites de medição/faturamento e somas financeiras.
+7. Criar fluxo de revisão de orçamento e aditivos: comparar versões, identificar itens adicionados/removidos e obter aprovação antes de alterar o contrato vigente.
+8. Versionar planos e registrar eventos de progresso, pagamentos parciais, estornos e auditoria com autoria/data/antes/depois.
+9. Definir sincronização offline com fila, conflitos e estados pendentes. O cache estático e os dados locais desta demonstração não representam sincronização com nuvem.
+10. Implantar assinatura/conferência do diário conforme o processo aprovado, catálogo de produtos padronizado e histórico de cotações com validade, frete e volume.
+11. Homologar documentos A4 com os modelos do cliente e editores/navegadores de destino. O PDF deverá ser a referência final quando for necessário preservar a aparência.
+12. Concluir segurança, recuperação de desastre, LGPD, desempenho com volume real, testes em aparelhos físicos e plano de suporte.
 
-A troca de persistência não exige reescrever os componentes, mas exige adaptar o contrato hoje baseado em snapshot para operações transacionais paginadas por entidade. O protótipo não é uma implementação pronta dessa migração.
+O banco local conserva o identificador da versão anterior e migra as novas coleções sem apagar os registros. Essa compatibilidade de demonstração não dispensa uma migração validada e transacional para produção.

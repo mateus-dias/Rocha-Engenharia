@@ -104,6 +104,7 @@ export function stats(state: State, works = state.works, at = today()) {
     payable: sum(outgoing) - paid,
     cash: received - paid,
     budget: cost,
+    budgetKnown: works.every((w) => w.budgetDefined !== false),
     committed: sum(outgoing),
     forecast: contracted - cost,
     result: received - paid,
@@ -155,18 +156,35 @@ export const permissionKeys = [
   "contacts.delete",
   "export",
   "settings",
+  "budgets.create",
+  "budgets.edit",
+  "budgets.delete",
+  "diaries.create",
+  "diaries.edit",
+  "diaries.delete",
+  "quotations.create",
+  "quotations.edit",
+  "quotations.delete",
 ];
 export function defaults(role: string) {
   if (role === "Administrador") return permissionKeys;
   const modules =
     role === "Gestor"
-      ? ["works", "services", "measurements", "contacts"]
+      ? [
+          "works",
+          "services",
+          "measurements",
+          "contacts",
+          "budgets",
+          "diaries",
+          "quotations",
+        ]
       : role === "Engenheiro"
-        ? ["services", "measurements"]
+        ? ["services", "measurements", "diaries"]
         : role === "Financeiro"
           ? ["entries", "invoices", "measurements"]
           : role === "Compras"
-            ? ["purchases", "contacts"]
+            ? ["purchases", "contacts", "quotations"]
             : [];
   return permissionKeys.filter(
     (p) =>
@@ -226,6 +244,52 @@ export function validate(kind: string, r: Row, state: State) {
     (num(r, "progress") < 0 || num(r, "progress") > 100)
   )
     throw Error("O andamento deve estar entre 0 e 100%.");
+  if (kind === "quotations") {
+    if (
+      !state.contacts.some(
+        (c) => c.id === r.supplierId && c.type === "Fornecedor",
+      )
+    )
+      throw Error("Selecione um fornecedor cadastrado.");
+    if (num(r, "quantity") <= 0 || num(r, "unitPrice") <= 0)
+      throw Error("Informe quantidade e preço maiores que zero.");
+    if (!Number.isSafeInteger(num(r, "freight")) || num(r, "freight") < 0)
+      throw Error("Confira o frete informado.");
+    if (r.validUntil && r.date && r.validUntil < r.date)
+      throw Error("A validade não pode ser anterior à cotação.");
+  }
+  if (
+    ["budgets", "diaries"].includes(kind) &&
+    !state.works.some((w) => w.id === r.workId)
+  )
+    throw Error("Selecione uma obra válida.");
+  if (kind === "diaries") {
+    try {
+      const photos = JSON.parse(String(r.photos || "[]"));
+      if (
+        !Array.isArray(photos) ||
+        photos.length > 8 ||
+        photos.some(
+          (p) =>
+            typeof p.data !== "string" ||
+            !/^data:image\/(png|jpeg);base64,[a-zA-Z0-9+/=]+$/.test(p.data) ||
+            p.data.length > 2500000 ||
+            !(p.width > 0 && p.height > 0) ||
+            typeof p.caption !== "string" ||
+            p.caption.length > 1000,
+        )
+      )
+        throw Error();
+    } catch {
+      throw Error("As fotos do diário são inválidas ou excedem o limite.");
+    }
+
+    if (!r.date) throw Error("Informe a data do diário.");
+    if (!String(r.activities || "").trim())
+      throw Error("Descreva as atividades realizadas.");
+    if (num(r, "workforce") < 0 || !Number.isInteger(num(r, "workforce")))
+      throw Error("Informe uma quantidade inteira de pessoas.");
+  }
   if (kind === "services") {
     if (!state.works.some((w) => w.id === r.workId))
       throw Error("Selecione uma obra válida.");

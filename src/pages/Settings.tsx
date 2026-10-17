@@ -67,8 +67,8 @@ export default function Settings() {
                   const file = e.target.files?.[0];
                   if (!file) return;
                   try {
-                    if (file.size > 20_000_000)
-                      throw Error("Arquivo maior que 20 MB.");
+                    if (file.size > 100_000_000)
+                      throw Error("Arquivo maior que 100 MB.");
                     const backup = parseBackup(await file.text());
                     if (
                       confirm(
@@ -124,14 +124,14 @@ export default function Settings() {
         <section className="panel">
           <h3>Sobre esta versão</h3>
           <p>
-            Protótipo comercial • versão 1.0. O login e as permissões são
+            Protótipo comercial • versão 2.0. O login e as permissões são
             simulações locais e não oferecem proteção real. Não insira dados
             sigilosos.
           </p>
           <p>
-            A versão definitiva exige backend, autenticação, permissões no
-            banco, backups e sincronização. Nenhuma conexão Supabase foi
-            configurada.
+            A versão definitiva terá login seguro e sincronização entre
+            dispositivos. Esta demonstração mantém os dados somente neste
+            navegador.
           </p>
         </section>
       </div>

@@ -403,7 +403,7 @@ export default function Dashboard() {
         />
         <Metric
           label="Resultado previsto"
-          value={money(s.forecast)}
+          value={s.budgetKnown ? money(s.forecast) : "A definir"}
           detail="Contratado − custo orçado"
         />
         <Metric

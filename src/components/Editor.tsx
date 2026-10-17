@@ -3,6 +3,7 @@ import { type Kind, type Row, type State, num } from "../domain/models";
 import { defaults, permissionKeys } from "../domain/rules";
 import { fields, titles } from "./Fields";
 import Modal from "./Modal";
+import Photos from "./Photos";
 export default function Editor({
   kind,
   row,
@@ -27,6 +28,7 @@ export default function Editor({
         next.measurementId = "";
         next.dependencyId = "";
       }
+      if (key === "budget") next.budgetDefined = true;
       if (key === "role") next.permissions = defaults(String(v)).join(",");
       if (
         (key === "quantity" || key === "unitPrice") &&
@@ -90,6 +92,10 @@ export default function Editor({
                             ) || r.workId === value.workId,
                         )
                         .filter((r) => r.id !== row.id)
+                        .filter(
+                          (r) =>
+                            f.key !== "supplierId" || r.type === "Fornecedor",
+                        )
                         .map((r) => (
                           <option value={r.id} key={r.id}>
                             {r.name}
@@ -139,6 +145,9 @@ export default function Editor({
               </label>
             ))}
         </div>
+        {kind === "diaries" && (
+          <Photos value={value.photos} onChange={(v) => update("photos", v)} />
+        )}
         {kind === "users" && (
           <>
             <h3>Obras permitidas</h3>
@@ -191,9 +200,12 @@ export default function Editor({
                   />
                   {p
                     .replace(
-                      /works|services|measurements|invoices|entries|purchases|users|contacts|export|settings/g,
+                      /works|services|measurements|invoices|entries|purchases|users|contacts|export|settings|budgets|diaries|quotations/g,
                       (m) =>
                         ({
+                          budgets: "Orçamentos",
+                          diaries: "Diário de obras",
+                          quotations: "Cotações",
                           works: "Obras",
                           services: "Serviços",
                           measurements: "Medições",

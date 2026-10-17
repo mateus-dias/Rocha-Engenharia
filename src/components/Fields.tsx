@@ -21,6 +21,52 @@ const work = f("workId", "Obra", "select", { ref: "works", required: true }),
   start = f("start", "Início previsto", "date", { required: true }),
   end = f("end", "Conclusão prevista", "date", { required: true });
 export const fields: Record<Kind, Field[]> = {
+  quotations: [
+    f("name", "Produto ou material", "text", { required: true }),
+    f("supplierId", "Fornecedor", "select", {
+      ref: "contacts",
+      required: true,
+    }),
+    f("unit", "Unidade", "text", { required: true }),
+    f("quantity", "Quantidade cotada", "number", { required: true }),
+    f("unitPrice", "Preço unitário (R$)", "money", { required: true }),
+    f("freight", "Frete total (R$)", "money"),
+    f("date", "Data da cotação", "date", { required: true }),
+    f("validUntil", "Válida até", "date"),
+    f("deliveryDays", "Prazo de entrega em dias", "number"),
+    f("status", "Situação", "select", {
+      options: ["Disponível", "Indisponível"],
+    }),
+    notes,
+  ],
+  budgets: [
+    work,
+    f("name", "Nome do orçamento", "text", { required: true }),
+    f("status", "Situação", "select", {
+      options: ["Em análise", "Aprovado", "Revisão", "Cancelado"],
+    }),
+    notes,
+  ],
+  diaries: [
+    work,
+    f("name", "Título do diário", "text", { required: true }),
+    f("date", "Data do diário", "date", { required: true }),
+    f("owner", "Responsável"),
+    f("weather", "Condição do tempo", "select", {
+      options: ["Ensolarado", "Nublado", "Chuvoso", "Instável"],
+    }),
+    f("workforce", "Pessoas na equipe", "number"),
+    f("shift", "Jornada / horário"),
+    f("activities", "Atividades realizadas", "textarea", { required: true }),
+    f("materials", "Materiais recebidos e utilizados", "textarea"),
+    f("equipment", "Equipamentos", "textarea"),
+    f("safety", "Segurança e DDS", "textarea"),
+    f("issues", "Ocorrências e impedimentos", "textarea"),
+    f("visitors", "Visitas e orientações", "textarea"),
+    f("nextSteps", "Próximas atividades", "textarea"),
+    f("status", "Situação", "select", { options: ["Rascunho", "Conferido"] }),
+    notes,
+  ],
   works: [
     f("name", "Nome da obra", "text", { required: true }),
     f("code", "Código"),
@@ -180,6 +226,9 @@ export const fields: Record<Kind, Field[]> = {
   ],
 };
 export const titles: Record<Kind, string> = {
+  quotations: "cotação",
+  budgets: "orçamento",
+  diaries: "diário",
   works: "obra",
   services: "serviço",
   measurements: "medição",

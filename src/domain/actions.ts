@@ -17,6 +17,7 @@ export function saveRecord(
   if (
     kind !== "users" &&
     kind !== "contacts" &&
+    kind !== "quotations" &&
     (restricted.length || user.role === "Cliente") &&
     !restricted.includes(String(kind === "works" ? r.id : r.workId))
   )
@@ -172,6 +173,15 @@ export function deleteRecord(
       .length <= 1
   )
     throw Error("Mantenha um administrador ativo.");
+  if (
+    kind === "contacts" &&
+    next.quotations.some((q) => q.supplierId === row.id)
+  )
+    throw Error("Este fornecedor possui cotações vinculadas.");
+  if (kind === "budgets" && next.services.some((s) => s.budgetId === row.id))
+    throw Error(
+      "Este orçamento possui serviços vinculados. Seus dados de origem devem ser preservados.",
+    );
   if (kind === "entries" && row.purchaseId)
     throw Error(
       "Este lançamento pertence a uma compra. Exclua pela área de compras.",
@@ -204,6 +214,8 @@ export function deleteRecord(
       "invoices",
       "purchases",
       "history",
+      "budgets",
+      "diaries",
     ] as const)
       next[k] = next[k].filter((r) => r.workId !== row.id);
     next.users = next.users.map((u) => ({
@@ -237,6 +249,7 @@ export function duplicateRecord(
     id: "",
     name: row.name + " (cópia)",
     progress: 0,
+    budgetId: "",
     realEnd: "",
     realStart: "",
   };
@@ -250,6 +263,7 @@ export function duplicateRecord(
         ...s,
         id: ids[s.id],
         workId: w.id,
+        budgetId: "",
         progress: 0,
         realStart: "",
         realEnd: "",

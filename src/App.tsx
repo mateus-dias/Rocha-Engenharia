@@ -43,11 +43,18 @@ const Dashboard = lazy(() => import("./pages/Dashboard")),
   Schedule = lazy(() => import("./pages/Schedule")),
   Work = lazy(() => import("./pages/Work")),
   Reports = lazy(() => import("./pages/Reports")),
-  Settings = lazy(() => import("./pages/Settings"));
+  Settings = lazy(() => import("./pages/Settings")),
+  Budgets = lazy(() => import("./pages/Budgets")),
+  ImportBudget = lazy(() => import("./pages/ImportBudget")),
+  Diary = lazy(() => import("./pages/Diary")),
+  Suppliers = lazy(() => import("./pages/Suppliers"));
 const nav = [
   ["/", "Visão geral", LayoutDashboard],
   ["/obras", "Obras", Building2],
   ["/servicos", "Serviços e etapas", Layers3],
+  ["/orcamentos", "Orçamentos Excel", FileText],
+  ["/diario", "Diário de obras", CalendarDays],
+  ["/fornecedores", "Fornecedores e preços", ShoppingCart],
   ["/cronograma", "Cronograma", CalendarDays],
   ["/medicoes", "Medições", Ruler],
   ["/financeiro", "Financeiro", Wallet],
@@ -134,6 +141,9 @@ export default function App() {
   const allowed = {
     ...state,
     works: selected,
+    budgets: state.budgets.filter((r) => ids.has(String(r.workId))),
+    diaries: state.diaries.filter((r) => ids.has(String(r.workId))),
+    quotations: user.role === "Cliente" ? [] : state.quotations,
     users: can("users.edit") ? state.users : [user],
     services: state.services.filter((r) => ids.has(String(r.workId))),
     measurements: state.measurements.filter((r) => ids.has(String(r.workId))),
@@ -192,7 +202,11 @@ export default function App() {
         allowed,
         user,
         workId,
-        setWorkId,
+        setWorkId: (v) => {
+          setWorkId(v);
+          setClient("");
+          setSituation("");
+        },
         open,
         remove,
         duplicate,
@@ -348,6 +362,11 @@ export default function App() {
             <Suspense fallback={<p>Carregando módulo…</p>}>
               <Routes>
                 <Route path="/" element={<Dashboard />} />
+                <Route path="/orcamentos" element={<Budgets />} />
+                <Route path="/orcamentos/:id" element={<Budgets />} />
+                <Route path="/importar" element={<ImportBudget />} />
+                <Route path="/diario" element={<Diary />} />
+                <Route path="/fornecedores" element={<Suppliers />} />
                 <Route path="/obras" element={<Records kind="works" />} />
                 <Route path="/obras/:id" element={<Work />} />
                 <Route path="/servicos" element={<Records kind="services" />} />

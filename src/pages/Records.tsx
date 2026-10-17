@@ -11,6 +11,9 @@ import { Badge, Progress, Empty, Metric } from "../components/UI";
 import { Link } from "react-router-dom";
 import { Pencil, Trash2, Copy, Plus } from "lucide-react";
 export const names: Record<Kind, string> = {
+  quotations: "Cotações",
+  budgets: "Orçamentos",
+  diaries: "Diário de obras",
   works: "Obras",
   services: "Serviços e etapas",
   measurements: "Medições",
@@ -21,6 +24,9 @@ export const names: Record<Kind, string> = {
   contacts: "Clientes e fornecedores",
 };
 const descriptions: Record<Kind, string> = {
+  quotations: "Consulte preços por produto e fornecedor.",
+  budgets: "Orçamentos importados com memória de cálculo e origem rastreável.",
+  diaries: "Registre a rotina, equipe, materiais e ocorrências da obra.",
   works: "Cada obra com seus prazos, serviços e resultados.",
   services: "Organize as etapas e registre a execução real.",
   measurements: "Meça o serviço executado e acompanhe o que falta receber.",

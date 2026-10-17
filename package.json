@@ -1,6 +1,6 @@
 {
   "name": "rocha-engenharia-prototipo",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,10 +9,14 @@
     "preview": "vite preview --host 0.0.0.0",
     "lint": "tsc --noEmit",
     "test": "vitest run",
-    "test:ui": "node scripts/check-ui.mjs"
+    "test:ui": "node scripts/check-ui.mjs",
+    "test:auditoria": "node scripts/check-v2.mjs"
   },
   "dependencies": {
     "dexie": "^4.0.11",
+    "docx": "^9.12.0",
+    "exceljs": "^4.4.0",
+    "jspdf": "^4.2.1",
     "lucide-react": "^0.468.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
@@ -31,5 +35,10 @@
     "typescript": "^5.8.3",
     "vite": "^6.3.5",
     "vitest": "^3.2.0"
+  },
+  "overrides": {
+    "exceljs": {
+      "uuid": "^11.1.1"
+    }
   }
 }

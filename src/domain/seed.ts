@@ -233,6 +233,45 @@ export function seed(empty = false): State {
   }));
   return {
     version: 1,
+    revision: 2,
+    budgets: [],
+    quotations: empty
+      ? []
+      : [
+          {
+            id: "q-demo-1",
+            name: "Cimento CP II 50 kg",
+            supplierId: "c1",
+            unit: "saco",
+            quantity: 100,
+            unitPrice: 3800,
+            freight: 8000,
+            date: today(),
+            validUntil: offset(15),
+            notes: "Cotação fictícia para demonstração",
+            status: "Disponível",
+          },
+        ],
+    diaries: empty
+      ? []
+      : [
+          {
+            id: "demo-diary",
+            name: "Diário de acompanhamento",
+            workId: "w1",
+            date: today(),
+            weather: "Ensolarado",
+            owner: "Carlos Rocha",
+            workforce: 8,
+            activities:
+              "Preparação da frente de serviço e conferência do alinhamento da estrutura.",
+            materials: "Conferência de materiais recebidos.",
+            safety: "DDS realizado antes do início da jornada.",
+            issues: "Sem intercorrências registradas.",
+            status: "Rascunho",
+            photos: "[]",
+          },
+        ],
     works: empty ? [] : works,
     services: empty ? [] : services,
     measurements: empty ? [] : measurements,

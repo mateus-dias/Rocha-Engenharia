@@ -1,71 +1,71 @@
-# Funcionalidades implementadas
+# Funcionalidades da versão 2
 
-## Acompanhamento
+## Novidades
 
-- Dashboard calculado a partir dos registros salvos, com obras, contratado, medido, faturado, recebido, pendências, custos, caixa e resultados.
-- Oito gráficos: avanço físico, valores financeiros por obra, fluxo realizado, situação das obras, recebimentos, despesas por categoria, Curva S e caixa previsto.
-- Tooltips e consulta alternativa dos dados em tabela, incluindo acesso por toque e teclado aos controles.
-- Filtros globais de obra, cliente e situação calculada; período dos gráficos temporais e despesas; agrupamento diário, semanal e mensal do fluxo.
-- Cards de obras, serviços atrasados, vencimentos, próximas atividades e ranking de saldos a receber.
-- Cada gráfico compara grandezas com unidades identificadas. Na Curva S, todas as séries usam percentuais, inclusive o financeiro normalizado pelo contratado.
+### Orçamentos de licitação em Excel
 
-## Obras e serviços
+- Leitura de XLSX, XLSM e CSV no próprio navegador, sem envio da planilha a serviços externos.
+- Reconhecimento da aba de orçamento, cabeçalhos, código, descrição, unidade, quantidade, preços, total, etapas e observações.
+- Identificação de dois conjuntos de preços; o arquivo fornecido utiliza os valores ofertados, preservando os valores de referência.
+- Leitura dos resultados de fórmulas já salvos e preservação da expressão original. Macros não são executadas.
+- Memória de cálculo relacionada por código e cronograma relacionado por etapa.
+- Prévia e ajuste de cabeçalhos/colunas para modelos diferentes.
+- Validação de itens, quantidades, preços e fechamento de subtotal; erros impedem a gravação.
+- Importação transacional: obra, orçamento, serviços e histórico são salvos juntos.
+- BDI e centavos residuais distribuídos para fechar o total exato; precisão original guardada para conferência.
+- Bloqueio de arquivo/aba duplicados e de serviços já existentes na obra de destino.
+- Consulta das cinco abas de origem e recuperação do arquivo original, byte a byte.
+- Custo previsto fica a definir: o preço contratado não é tratado como despesa real.
 
-- Cadastro, edição, exclusão confirmada e duplicação de obras como modelos, sem copiar movimentações financeiras.
-- Página individual com resumo, serviços, cronograma, medições, financeiro, compras, relatórios e histórico.
-- Serviços livres, com etapa, quantidade, unidade, preço, valor global, datas, responsável e percentual executado.
-- Reordenação pelo campo Ordem, duplicação e conclusão de serviço.
-- Dependência de um serviço predecessor por item, com bloqueio de ciclos e de início incompatível no momento da gravação. Não há reprogramação automática dos sucessores.
-- Planejamento acumulado por pontos de data e percentual, com interpolação; na ausência de pontos, estimativa linear.
-- Gantt de consulta e navegação por janelas, com edição das datas por formulário; visão simplificada acessível no celular.
-- Atraso quando a conclusão prevista passou e o serviço está incompleto; atenção quando o executado está mais de 10 pontos percentuais abaixo do planejado. Conclusão antecipada reconhecida.
-- Percentual físico consolidado ponderado pelo valor de cada serviço, sem convertê-lo em recebimento.
+### Diário de obras
 
-## Medições e financeiro
+- Cadastro, edição e exclusão confirmada por obra e data.
+- Responsável, jornada, tempo, equipe, atividades, materiais, equipamentos, segurança/DDS, ocorrências, visitas e próximas atividades.
+- Até oito fotos por diário, com redução local de tamanho e legenda.
+- Pesquisa, filtro por data e consulta dentro da obra individual.
+- Exportação do diário em PDF, DOCX, XLSX e CSV. Fotografias são incorporadas nos formatos que comportam imagens.
+- Situações Rascunho e Conferido, sem alegar assinatura digital.
 
-- Medições por serviço com número, data, quantidade, percentual e valor; aprovação/rascunho; valores aprovados compõem os indicadores.
-- Contratado, medido, faturado e recebido separados. Faturamento não altera caixa.
-- Recebimentos vinculados a medições, com quitação parcial; saldos por serviço.
-- Bloqueios de excesso de medição, repetição do número no serviço, faturamento excessivo e recebimento acima do medido.
-- Para medir além do contrato, altere explicitamente o valor contratado do serviço e registre a justificativa em Observações; não há documento formal de aditivo nesta versão.
-- Lançamentos de entrada e saída, competência, vencimento, quitação, categoria, contraparte, obra e serviço.
-- Situação derivada de valores e vencimentos: pendente, parcial, quitado e vencido, além de previsto/cancelado.
-- Parcelamento mensal de lançamentos novos, sem medição vinculada e sem quitação inicial, com preservação dos centavos. Parcelas vinculadas a uma medição podem ser cadastradas individualmente.
-- Saldo realizado = recebido − pago. Projetado = saldo realizado + entradas pendentes − saídas pendentes.
-- Resultado previsto = contratado − custo orçado; margem = resultado previsto / contratado. Resultado realizado apresentado como caixa, sem alegar lucro contábil.
+### Fornecedores e preços
 
-## Compras e contatos
+- Cadastro de fornecedores com nome e contato, vinculado às cotações.
+- Produto/material, unidade, quantidade, preço unitário, frete total, data, validade, prazo e disponibilidade.
+- Pesquisa por produto ou fornecedor e consulta de compras anteriores.
+- Menor preço calculado entre cotações válidas do mesmo produto, unidade e quantidade, incluindo frete por unidade.
+- Atualização imediata do comparativo após editar ou excluir cotações.
+- Cotações vencidas/indisponíveis não vencem a comparação. Histórico de compra não é tratado como promessa de preço atual.
+- Descrições diferentes não são agrupadas por suposição; é necessário padronizar o nome do produto.
 
-- Materiais, fornecedor, quantidade, unidade, preço, entrega prevista/real e situação da compra.
-- Despesa vinculada gerada e atualizada automaticamente. A compra não é somada novamente ao custo financeiro.
-- Pagamento da compra editado no Financeiro; total e obra editados na própria compra.
-- Clientes e fornecedores com cadastro próprio; vínculo nos formulários de obra/lançamento usa o nome informado.
+### Documentos
 
-## Relatórios e dados
+- Central com 20 tipos de relatório, incluindo orçamento importado, memória de cálculo, diário e fornecedores.
+- PDF nativo, DOCX editável, XLSX com área de impressão e CSV UTF-8 brasileiro.
+- PDF, DOCX e XLSX com A4, margens, orientação, marca e quebra de páginas definidas no documento, sem capturar o layout do celular.
+- Cabeçalhos/tabelas repetidos, totais e linhas longas com quebra de texto.
+- XLSX com apresentação em português e aba Dados oculta com números nativos para análise.
+- CSV com identificação da empresa e neutralização de fórmulas. CSV não comporta imagem, margens ou paginação A4.
 
-- Central com 16 opções de relatórios, filtros e tabelas extraídas dos módulos.
-- Exportação CSV com separador brasileiro e BOM UTF-8; impressão A4 em paisagem e opção Salvar PDF pelo navegador.
-- Dados fictícios consistentes, restauração confirmada e início vazio.
-- Backup JSON completo com validação estrutural, versão e referências na importação.
-- Persistência no IndexedDB após atualizar ou fechar a página.
+## Funcionalidades anteriores mantidas
 
-## Experiência e demonstração
+- Dashboard com oito gráficos, indicadores e alertas derivados dos registros.
+- Obras, serviços personalizáveis, duplicação de modelos e páginas individuais.
+- Cronograma Gantt/simplificado, dependências, datas e progresso planejado/executado.
+- Medições separadas de faturamentos e recebimentos, saldos por serviço e bloqueio de valores excessivos.
+- Entradas, saídas, vencimentos, quitações parciais, parcelamento e caixa realizado/projetado.
+- Compras vinculadas a despesas, sem somar o mesmo custo duas vezes.
+- Usuários demonstrativos, permissões de criação/edição/exclusão e restrição por obra.
+- Busca, filtros, ordenação, paginação, confirmação de exclusão e mensagens de erro/salvamento.
+- Persistência IndexedDB, backup/importação JSON, restauração dos exemplos e início vazio.
+- PWA e cache offline dos recursos necessários aos módulos e exportações.
 
-- Logotipo original extraído do PDF; versões para interface, ícones e PWA.
-- Login demonstrativo funcional, logout e troca de perfil.
-- Perfis Administrador, Gestor, Engenheiro, Financeiro, Compras, Cliente e Visualizador, com permissões de criação, edição e exclusão por módulo, exportação e configurações.
-- Restrição de obras por usuário e perfil Cliente. O Administrador conserva acesso completo. Não há segurança real: tudo é local e o seletor de perfis é livre para apresentação.
-- Busca global de obras; busca, filtro, ordenação e paginação nos cadastros.
-- Estados vazios, feedback, confirmação de exclusão, erros compreensíveis, foco visível e modal com controle de foco nativo.
-- Layout adaptável, menu mobile, formulários em uma coluna, rolagem interna nos modais e tabelas com rolagem própria.
-- Manifesto, cache offline versionado e orientação de instalação para Android/desktop e iOS.
+## Limitações mantidas ou explicitadas
 
-## Limitações explicitadas
-
-- Sem sincronização, banco remoto, envio de e-mail, anexos de obra, autenticação segura ou permissões no servidor.
-- Perfis locais incluem senhas demonstrativas legíveis, propositalmente sem segurança de produção.
-- Histórico físico começa nos registros salvos; não há reconstrução de execução anterior. Dados anteriores ao primeiro registro são insuficientes para comprovar avanço real. Não se desenham avanços reais futuros.
-- Quitação parcial acumulada por lançamento; a evolução financeira histórica usa o valor quitado e sua data atual, sem preservar eventos bancários independentes. Não é um extrato contábil.
-- Cronograma é editado por formulário, não por arraste; uma dependência por serviço; sem caminho crítico ou redistribuição automática.
-- Sem XLSX nativo, geração PDF autônoma, calendário, simulador de cenários ou editor de múltiplos predecessores. Extras opcionais ficaram para evolução.
-- A aparência foi inspecionada em renderizações locais. Não há certificação WCAG, teste em TV, teclado virtual real, aparelhos físicos ou garantia de instalação em todos os navegadores.
+- Sem Supabase, autenticação segura ou sincronização entre dispositivos nesta etapa.
+- Permissões e troca de perfis são apenas demonstrativas; não protegem dados de produção.
+- Importação não substitui um motor universal de fórmulas do Excel. Modelos incomuns precisam de ajuste; fórmulas sem resultado crítico salvo precisam ser recalculadas no Excel.
+- Não há consolidação automática de revisões concorrentes da mesma planilha, aprovação formal de aditivos ou emissão de orçamento fiscal.
+- Um mês importado equivale a 30 dias; a data de início é escolhida pelo usuário.
+- Quitações parciais continuam acumuladas em cada lançamento; não há livro bancário de eventos individuais.
+- Gantt é editado por formulário, com uma dependência por serviço, sem arraste ou caminho crítico.
+- Sem assinatura digital, emissão fiscal, conciliação bancária ou envio automático de documentos.
+- Não há certificação de instalação física, WCAG integral ou comportamento de todos os editores Word/Excel. O PDF é a referência mais estável de impressão.

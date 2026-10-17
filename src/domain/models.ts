@@ -6,7 +6,10 @@ export type Kind =
   | "entries"
   | "purchases"
   | "users"
-  | "contacts";
+  | "contacts"
+  | "budgets"
+  | "diaries"
+  | "quotations";
 export interface Row {
   id: string;
   name: string;
@@ -14,6 +17,10 @@ export interface Row {
 }
 export interface State {
   version: 1;
+  revision?: 2;
+  budgets: Row[];
+  diaries: Row[];
+  quotations: Row[];
   works: Row[];
   services: Row[];
   measurements: Row[];
@@ -33,6 +40,9 @@ export const kinds: Kind[] = [
   "purchases",
   "users",
   "contacts",
+  "budgets",
+  "diaries",
+  "quotations",
 ];
 export const today = () => {
   const d = new Date();
