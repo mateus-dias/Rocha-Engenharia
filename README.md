@@ -1,3 +1,7 @@
+# Atualização 2.0.1
+
+Consulte **CORRECAO-BUILD.md** antes de atualizar o GitHub. Esta versão corrige os imports dos cinco módulos apontados no log e verifica os arquivos locais antes da compilação.
+
 # Rocha Engenharia — protótipo funcional v2
 
 Atualização do código enviado em 17/10/2026, com importação de orçamento de licitação, diário de obras, comparação de fornecedores e exportações em PDF, DOCX, XLSX e CSV. A aplicação continua local, sem Supabase e sem publicação automática.

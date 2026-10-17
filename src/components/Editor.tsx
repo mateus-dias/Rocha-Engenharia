@@ -2,7 +2,7 @@ import { useState } from "react";
 import { type Kind, type Row, type State, num } from "../domain/models";
 import { defaults, permissionKeys } from "../domain/rules";
 import { fields, titles } from "./Fields";
-import Modal from "./Modal";
+import Modal from "./dialog-window";
 import Photos from "./Photos";
 export default function Editor({
   kind,

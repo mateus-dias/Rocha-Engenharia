@@ -1,11 +1,11 @@
 import { useParams, Link } from "react-router-dom";
 import { useState } from "react";
-import { useApp, AppContext } from "../context";
+import { useApp, AppContext } from "../app-context";
 import { stats, workStatus } from "../domain/rules";
 import { money, date, type Kind } from "../domain/models";
-import { Badge, Metric, Progress } from "../components/UI";
+import { Badge, Metric, Progress } from "../components/ui-elements";
 import Records from "./Records";
-import Schedule from "./Schedule";
+import Schedule from "./work-schedule";
 import Reports from "./Reports";
 import Diary from "./Diary";
 import Budgets from "./Budgets";

@@ -1,8 +1,8 @@
-import { useApp } from "../context";
+import { useApp } from "../app-context";
 import { stats, workStatus, serviceStatus, planned } from "../domain/rules";
 import { today, day, sum, num, money, date, type Row } from "../domain/models";
-import { Metric, Badge, Progress, Empty } from "../components/UI";
-import Chart from "../components/Charts";
+import { Metric, Badge, Progress, Empty } from "../components/ui-elements";
+import Chart from "../components/chart-panel";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, Clock3, TriangleAlert } from "lucide-react";
 import { useState } from "react";

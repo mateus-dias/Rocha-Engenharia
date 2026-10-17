@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { useApp } from "../context";
+import { useApp } from "../app-context";
 import { date, num } from "../domain/models";
-import { Badge, Empty } from "../components/UI";
+import { Badge, Empty } from "../components/ui-elements";
 import { photosFrom } from "../components/Photos";
 import Reports from "./Reports";
 export default function Diary() {

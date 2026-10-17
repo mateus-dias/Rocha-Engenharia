@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { useApp } from "../context";
+import { useApp } from "../app-context";
 import { supplierOffers } from "../domain/suppliers";
 import { money, date } from "../domain/models";
-import { Badge, Empty } from "../components/UI";
+import { Badge, Empty } from "../components/ui-elements";
 export default function Suppliers() {
   const { allowed: state, user, can, open, remove } = useApp(),
     [query, setQuery] = useState(""),

@@ -31,7 +31,7 @@ import {
   Search,
   ChevronDown,
 } from "lucide-react";
-import { AppContext } from "./context";
+import { AppContext } from "./app-context";
 import { type State, type Row, type Kind, kinds } from "./domain/models";
 import { can as check, workStatus } from "./domain/rules";
 import { saveRecord, deleteRecord, duplicateRecord } from "./domain/actions";
@@ -40,7 +40,7 @@ import { blanks } from "./components/Fields";
 import Editor from "./components/Editor";
 const Dashboard = lazy(() => import("./pages/Dashboard")),
   Records = lazy(() => import("./pages/Records")),
-  Schedule = lazy(() => import("./pages/Schedule")),
+  Schedule = lazy(() => import("./pages/work-schedule")),
   Work = lazy(() => import("./pages/Work")),
   Reports = lazy(() => import("./pages/Reports")),
   Settings = lazy(() => import("./pages/Settings")),

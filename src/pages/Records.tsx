@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useApp } from "../context";
+import { useApp } from "../app-context";
 import { type Kind, type Row, num, money, date, today } from "../domain/models";
 import {
   stats,
@@ -7,7 +7,7 @@ import {
   serviceStatus,
   serviceBalance,
 } from "../domain/rules";
-import { Badge, Progress, Empty, Metric } from "../components/UI";
+import { Badge, Progress, Empty, Metric } from "../components/ui-elements";
 import { Link } from "react-router-dom";
 import { Pencil, Trash2, Copy, Plus } from "lucide-react";
 export const names: Record<Kind, string> = {

@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { useApp, AppContext } from "../context";
+import { useApp, AppContext } from "../app-context";
 import { money, num, date, type Row } from "../domain/models";
-import { Badge, Metric, Empty } from "../components/UI";
+import { Badge, Metric, Empty } from "../components/ui-elements";
 import Reports from "./Reports";
 import { saveBlob } from "../exports/files";
 import { type SourceBook } from "../imports/workbook";

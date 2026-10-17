@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useApp } from "../context";
+import { useApp } from "../app-context";
 import { money, today } from "../domain/models";
 import {
   readWorkbook,
@@ -12,7 +12,7 @@ import {
   importBudget,
   type ImportPreview,
 } from "../imports/budget";
-import { Metric } from "../components/UI";
+import { Metric } from "../components/ui-elements";
 export default function ImportBudget() {
   const { state, allowed, user, can, replace, notify, workId, setWorkId } =
       useApp(),
