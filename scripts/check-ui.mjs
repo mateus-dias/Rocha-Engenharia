@@ -58,6 +58,8 @@ try {
     .getByRole("button", { name: "Preencher acesso demonstrativo" })
     .click();
   await page.getByRole("button", { name: "Entrar no sistema" }).click();
+  await page.getByRole("heading", {name:"Como posso ajudar sua obra hoje?"}).waitFor();
+  await page.goto(origin + "/visao-geral");
   await page
     .getByRole("heading", { name: "Sua operação, em perspectiva." })
     .waitFor();
@@ -220,7 +222,7 @@ try {
   await page.getByLabel("Testar perfil demonstrativo").selectOption("u0");
   for (const width of [320, 360, 390, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto(origin);
+    await page.goto(origin + "/visao-geral");
     await page
       .getByRole("heading", { name: "Sua operação, em perspectiva." })
       .waitFor();
@@ -281,7 +283,7 @@ try {
   ok("Cache PWA e navegação offline com recarga");
   await context.setOffline(false);
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto(origin);
+  await page.goto(origin + "/visao-geral");
   await page.getByRole("button", { name: "Sair", exact: true }).click();
   await page
     .getByRole("heading", { name: "Bem-vindo ao seu escritório." })

@@ -3,6 +3,7 @@ import { seed } from "../domain/seed";
 import { parseBackup } from "../repositories/local";
 import { download } from "./Reports";
 import { useState } from "react";
+import { demoMode } from "../cloud/client";
 export default function Settings() {
   const { state, replace, can, notify } = useApp(),
     [busy, setBusy] = useState(false);
@@ -31,17 +32,19 @@ export default function Settings() {
     <>
       <div className="page-heading">
         <div>
-          <div className="eyebrow">SEU AMBIENTE DE DEMONSTRAÇÃO</div>
+          <div className="eyebrow">SEU AMBIENTE DE TRABALHO</div>
           <h1>Configurações</h1>
-          <p>Cuide dos dados e conheça os limites deste protótipo.</p>
+          <p>Cuide dos dados, dos acessos e das opções de uso.</p>
         </div>
       </div>
       <div className="chart-grid">
         <section className="panel">
-          <h3>Cópia dos dados locais</h3>
+          <h3>Cópia dos dados</h3>
           <p>
-            Os dados ficam somente neste navegador e dispositivo. Exporte um
-            arquivo para guardar uma cópia.
+            {demoMode
+              ? "Os dados ficam somente neste navegador e dispositivo."
+              : "Os dados são gravados no banco centralizado. Guarde backups periódicos também fora da aplicação."}{" "}
+            Exporte um arquivo para manter uma cópia.
           </p>
           {can("settings") && (
             <button
@@ -87,25 +90,27 @@ export default function Settings() {
             </label>
           )}
         </section>
-        <section className="panel">
-          <h3>Recomeçar a apresentação</h3>
-          <p>
-            Restaure os exemplos ou inicie sem obras. As duas ações substituem
-            os dados atuais.
-          </p>
-          {can("settings") ? (
-            <div className="inline">
-              <button disabled={busy} onClick={() => reset(false)}>
-                Restaurar dados de demonstração
-              </button>
-              <button disabled={busy} onClick={() => reset(true)}>
-                Iniciar demonstração vazia
-              </button>
-            </div>
-          ) : (
-            <p>Disponível para o administrador.</p>
-          )}
-        </section>
+        {demoMode && (
+          <section className="panel">
+            <h3>Recomeçar a apresentação</h3>
+            <p>
+              Restaure os exemplos ou inicie sem obras. As duas ações substituem
+              os dados atuais.
+            </p>
+            {can("settings") ? (
+              <div className="inline">
+                <button disabled={busy} onClick={() => reset(false)}>
+                  Restaurar dados de demonstração
+                </button>
+                <button disabled={busy} onClick={() => reset(true)}>
+                  Iniciar demonstração vazia
+                </button>
+              </div>
+            ) : (
+              <p>Disponível para o administrador.</p>
+            )}
+          </section>
+        )}
         <section className="panel">
           <h3>Instalar como aplicativo</h3>
           <p>
@@ -117,21 +122,25 @@ export default function Settings() {
             “Adicionar à Tela de Início”.
           </p>
           <p>
-            Abra o sistema uma vez com internet para baixar os recursos. Após o
-            cache ser concluído, as áreas principais ficam disponíveis offline.
+            A instalação mantém a interface disponível após o primeiro acesso.
+            No ambiente de produção, login, leitura atualizada e gravações
+            dependem de internet; não há fila silenciosa de alterações offline.
           </p>
         </section>
         <section className="panel">
           <h3>Sobre esta versão</h3>
+          <p>Versão 3.0 · Assistente, cronogramas, importação e relatórios.</p>
           <p>
-            Protótipo comercial • versão 2.0. O login e as permissões são
-            simulações locais e não oferecem proteção real. Não insira dados
-            sigilosos.
+            {demoMode
+              ? "Demonstração local, com login simulado. Não utilize dados sigilosos."
+              : "Autenticação Supabase e persistência centralizada. Permissões verificadas no servidor. Atualize a página para receber as alterações feitas por outros usuários."}
           </p>
           <p>
-            A versão definitiva terá login seguro e sincronização entre
-            dispositivos. Esta demonstração mantém os dados somente neste
-            navegador.
+            O motor próprio não consome créditos de IA e aceita consultas e
+            comandos estruturados. Provedores externos são opcionais e têm
+            cotas, disponibilidade e políticas próprias. Grok não é ativado como
+            API gratuita. A transcrição depende da compatibilidade do navegador
+            ou de um provedor habilitado.
           </p>
         </section>
       </div>
