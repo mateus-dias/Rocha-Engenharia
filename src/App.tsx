@@ -29,6 +29,7 @@ import {
   X,
   LogOut,
   Search,
+  MessageSquare,
   ChevronDown,
 } from "lucide-react";
 import { AppContext } from "./app-context";
@@ -36,8 +37,17 @@ import { type State, type Row, type Kind, kinds } from "./domain/models";
 import { can as check, workStatus } from "./domain/rules";
 import { saveRecord, deleteRecord, duplicateRecord } from "./domain/actions";
 import { repository } from "./repositories/local";
+import {
+  demoMode,
+  cloudUserId,
+  cloudRepository,
+  cloudAction,
+  logoutCloud,
+} from "./cloud/client";
+const storage = demoMode ? repository : cloudRepository;
 import { blanks } from "./components/Fields";
 import Editor from "./components/Editor";
+const Assistant = lazy(() => import("./pages/Assistant"));
 const Dashboard = lazy(() => import("./pages/Dashboard")),
   Records = lazy(() => import("./pages/Records")),
   Schedule = lazy(() => import("./pages/work-schedule")),
@@ -49,7 +59,8 @@ const Dashboard = lazy(() => import("./pages/Dashboard")),
   Diary = lazy(() => import("./pages/Diary")),
   Suppliers = lazy(() => import("./pages/Suppliers"));
 const nav = [
-  ["/", "Visão geral", LayoutDashboard],
+  ["/", "Assistente", MessageSquare],
+  ["/visao-geral", "Visão geral", LayoutDashboard],
   ["/obras", "Obras", Building2],
   ["/servicos", "Serviços e etapas", Layers3],
   ["/orcamentos", "Orçamentos Excel", FileText],
@@ -66,7 +77,9 @@ const nav = [
 export default function App() {
   const [state, setState] = useState<State | null>(null),
     [fatal, setFatal] = useState(""),
-    [userId, setUserId] = useState(localStorage.getItem("rocha-session") || ""),
+    [userId, setUserId] = useState(
+      demoMode ? localStorage.getItem("rocha-session") || "" : cloudUserId,
+    ),
     [editor, setEditor] = useState<{ kind: Kind; row: Row } | null>(null),
     [toast, setToast] = useState(""),
     [workId, setWorkId] = useState(""),
@@ -83,14 +96,14 @@ export default function App() {
     timer.current = setTimeout(() => setToast(""), 6000);
   }, []);
   useEffect(() => {
-    repository
+    storage
       .load()
       .then(async (s) => {
-        await repository.save(s);
+        if (demoMode) await repository.save(s);
         setState(s);
       })
       .catch((e) =>
-        setFatal("Não foi possível abrir o armazenamento local. " + e.message),
+        setFatal("Não foi possível carregar o ambiente. " + e.message),
       );
   }, []);
   useEffect(() => {
@@ -111,7 +124,7 @@ export default function App() {
   if (!state) return <div className="loading">Preparando seu ambiente…</div>;
   const user = state.users.find((u) => u.id === userId && u.status === "Ativo");
   async function replace(next: State) {
-    await repository.save(next);
+    await storage.save(next);
     setState(next);
   }
   function login(id: string) {
@@ -119,11 +132,23 @@ export default function App() {
     setUserId(id);
   }
   function logout() {
+    if (!demoMode) {
+      void logoutCloud();
+      return;
+    }
     localStorage.removeItem("rocha-session");
     setUserId("");
     navigate("/");
   }
-  if (!user) return <Login users={state.users} login={login} />;
+  if (!user)
+    return demoMode ? (
+      <Login users={state.users} login={login} />
+    ) : (
+      <div className="loading">
+        <p>Seu perfil ainda não está autorizado. Contate o administrador.</p>
+        <button onClick={() => void logoutCloud()}>Sair</button>
+      </div>
+    );
   const can = (p: string) => check(user, p);
   const assigned = String(user.workIds || "")
     .split(",")
@@ -153,7 +178,8 @@ export default function App() {
     history: state.history.filter((r) => ids.has(String(r.workId))),
   };
   async function save(kind: Kind, row: Row) {
-    await replace(saveRecord(state!, kind, row, user!));
+    if (demoMode) await replace(saveRecord(state!, kind, row, user!));
+    else setState(await cloudAction("save", kind, row));
     notify("Registro salvo com sucesso.");
   }
   const open = (kind: Kind, row?: Row) => {
@@ -173,8 +199,10 @@ export default function App() {
     )
       return;
     try {
-      const next = deleteRecord(state, kind, row, user);
-      replace(next)
+      const operation = demoMode
+        ? replace(deleteRecord(state, kind, row, user))
+        : cloudAction("delete", kind, row).then(setState);
+      operation
         .then(() => notify("Registro excluído."))
         .catch((e) => notify(e.message));
     } catch (e) {
@@ -183,7 +211,10 @@ export default function App() {
   };
   const duplicate = (kind: Kind, row: Row) => {
     try {
-      replace(duplicateRecord(state, kind, row, user))
+      (demoMode
+        ? replace(duplicateRecord(state, kind, row, user))
+        : cloudAction("duplicate", kind, row).then(setState)
+      )
         .then(() => notify("Modelo duplicado sem medições ou movimentações."))
         .catch((e) => notify(e.message));
     } catch (e) {
@@ -209,6 +240,10 @@ export default function App() {
         },
         open,
         remove,
+        executeDelete: async (kind, row) => {
+          if (demoMode) await replace(deleteRecord(state, kind, row, user));
+          else setState(await cloudAction("delete", kind, row));
+        },
         duplicate,
         save,
         notify,
@@ -229,7 +264,7 @@ export default function App() {
             </button>
           </div>
           <div className="workspace-label">
-            GESTÃO DE OBRAS <span>DEMO</span>
+            GESTÃO DE OBRAS <span>{demoMode ? "DEMO" : "ONLINE"}</span>
           </div>
           <nav>
             {nav.map(([path, label, Icon]) => (
@@ -292,7 +327,9 @@ export default function App() {
                 </div>
               )}
             </div>
-            <span className="demo-pill">Ambiente demonstrativo</span>
+            <span className="demo-pill">
+              {demoMode ? "Ambiente demonstrativo" : "Banco centralizado"}
+            </span>
           </header>
           <div className="filterbar">
             <label>
@@ -333,35 +370,41 @@ export default function App() {
                 ),
               )}
             </select>
-            <div className="profile-switch">
-              <label>
-                Testar perfil{" "}
-                <select
-                  aria-label="Testar perfil demonstrativo"
-                  value={userId}
-                  onChange={(e) => {
-                    login(e.target.value);
-                    setWorkId("");
-                    setClient("");
-                    setSituation("");
-                    notify("Perfil demonstrativo alterado.");
-                  }}
-                >
-                  {state.users
-                    .filter((u) => u.status === "Ativo")
-                    .map((u) => (
-                      <option value={u.id} key={u.id}>
-                        {u.role} • {u.name}
-                      </option>
-                    ))}
-                </select>
-              </label>
-            </div>
+            {demoMode && (
+              <div className="profile-switch">
+                <label>
+                  Testar perfil{" "}
+                  <select
+                    aria-label="Testar perfil demonstrativo"
+                    value={userId}
+                    onChange={(e) => {
+                      login(e.target.value);
+                      setWorkId("");
+                      setClient("");
+                      setSituation("");
+                      notify("Perfil demonstrativo alterado.");
+                    }}
+                  >
+                    {state.users
+                      .filter((u) => u.status === "Ativo")
+                      .map((u) => (
+                        <option value={u.id} key={u.id}>
+                          {u.role} • {u.name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              </div>
+            )}
           </div>
-          <main id="main-content">
+          <main
+            id="main-content"
+            className={location.pathname === "/" ? "chat-main" : ""}
+          >
             <Suspense fallback={<p>Carregando módulo…</p>}>
               <Routes>
-                <Route path="/" element={<Dashboard />} />
+                <Route path="/" element={<Assistant />} />
+                <Route path="/visao-geral" element={<Dashboard />} />
                 <Route path="/orcamentos" element={<Budgets />} />
                 <Route path="/orcamentos/:id" element={<Budgets />} />
                 <Route path="/importar" element={<ImportBudget />} />
@@ -399,10 +442,13 @@ export default function App() {
                 />
               </Routes>
             </Suspense>
-            <footer className="demo-footer">
-              Versão demonstrativa — os dados são armazenados somente neste
-              navegador.
-            </footer>
+            {location.pathname !== "/" && (
+              <footer className="demo-footer">
+                {demoMode
+                  ? "Demonstração: dados locais neste navegador."
+                  : "Dados centralizados no Supabase. Alterações exigem conexão. Atualize para consultar mudanças de outros usuários."}
+              </footer>
+            )}
           </main>
         </div>
       </div>

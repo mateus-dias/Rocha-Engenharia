@@ -4,6 +4,7 @@ import { defaults, permissionKeys } from "../domain/rules";
 import { fields, titles } from "./Fields";
 import Modal from "./dialog-window";
 import Photos from "./Photos";
+import { demoMode } from "../cloud/client";
 export default function Editor({
   kind,
   row,
@@ -64,7 +65,9 @@ export default function Editor({
           {fields[kind]
             .filter(
               (f) =>
-                !(f.key === "installments" && row.id) && f.key !== "workIds",
+                !(f.key === "installments" && row.id) &&
+                f.key !== "workIds" &&
+                (demoMode || f.key !== "password"),
             )
             .map((f) => (
               <label

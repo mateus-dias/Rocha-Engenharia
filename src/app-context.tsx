@@ -8,6 +8,7 @@ export interface Context {
   setWorkId: (s: string) => void;
   open: (kind: Kind, row?: Row) => void;
   remove: (kind: Kind, row: Row) => void;
+  executeDelete: (kind: Kind, row: Row) => Promise<void>;
   duplicate: (kind: Kind, row: Row) => void;
   save: (kind: Kind, row: Row) => Promise<void>;
   notify: (s: string) => void;

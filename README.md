@@ -1,3 +1,31 @@
+# Rocha Engenharia — Assistente e integração Supabase (v3.0)
+
+A tela inicial passa a ser o Assistente Rocha. O dashboard permanece em `/visao-geral`. Os módulos contratuais anteriores foram preservados.
+
+**Implantação ainda precisa de conta Supabase, migração SQL, usuários Auth e variáveis na Netlify.** Código de integração não significa banco já configurado. Leia [docs/IMPLANTACAO-SUPABASE.md](docs/IMPLANTACAO-SUPABASE.md) e a matriz [docs/CONTRATO-E-ESCOPO.md](docs/CONTRATO-E-ESCOPO.md).
+
+## Executar e verificar
+
+```sh
+npm ci
+npm run build
+npm test
+npm run build:demo
+TEST_DIST=dist-demo node scripts/check-assistant.mjs
+TEST_DIST=dist-demo node scripts/check-ui.mjs
+node scripts/check-production.mjs
+```
+
+Build normal: produção, login real e backend Netlify. Build demo: dados locais simulados, sem comunicação com provedores de IA. Não configurar VITE_DEMO_MODE=true no site de produção.
+
+**IA e voz:** motor próprio sem créditos de API para consultas e comandos estruturados. Gemini/Groq/OpenRouter opcionais, por configuração segura e cotas reais. Grok não é ativado como API gratuita. Nunca há promessa de uso generativo ilimitado. O usuário revisa transcrição e alterações. Usuários/permissões são gerenciados pela tela administrativa, não pelo modelo.
+
+**Banco:** documento transacional com conflito de revisão, RLS e validação de acesso no servidor. Limite inicial de 4 MB por ambiente/operação, incluindo anexos; não usar para acervo ilimitado de fotografias. Evoluir armazenamento antes desse limite. Atualizar a página traz mudanças de outros dispositivos. Produção não grava offline.
+
+## Documentação anterior do protótipo
+
+O conteúdo abaixo é referência histórica do importador e dos relatórios. Onde mencionar dados locais ou login demonstrativo, aplica-se somente ao modo de demonstração. A implantação atual segue o guia acima.
+
 # Atualização 2.0.1
 
 Consulte **CORRECAO-BUILD.md** antes de atualizar o GitHub. Esta versão corrige os imports dos cinco módulos apontados no log e verifica os arquivos locais antes da compilação.

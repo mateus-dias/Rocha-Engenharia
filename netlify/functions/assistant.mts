@@ -1,0 +1,74 @@
+import { env } from "../../src/cloud/env";
+import { authenticate } from "../../src/cloud/server";
+import {
+  modelContext,
+  prepareAction,
+  localAnswer,
+} from "../../src/assistant/engine";
+import { callProvider } from "../../src/assistant/providers";
+export default async (req: Request) => {
+  try {
+    if (req.method !== "POST") return new Response(null, { status: 405 });
+    const { db, state, user, auth } = await authenticate(req),
+      raw = await req.text();
+    if (raw.length > 16000) throw Error("Pedido muito longo.");
+    const body = JSON.parse(raw);
+    if (typeof body.message !== "string" || body.message.length > 6000)
+      throw Error("Pedido inválido.");
+    const previous = body.previous
+      ? prepareAction(body.previous, state, user).action
+      : undefined;
+    const enabled = String(env("AI_FREE_PROVIDERS") || "")
+      .split(",")
+      .filter((p) => ["gemini", "groq", "openrouter"].includes(p));
+    if (body.operation === "providers")
+      return Response.json(
+        { providers: enabled },
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    if (!enabled.includes(body.provider) || body.consent !== true)
+      throw Error(
+        "Escolha um provedor habilitado e autorize o envio dos dados reduzidos.",
+      );
+    const { data, error } = await db.rpc("rocha_ai_quota", {
+      actor_id: auth.id,
+    });
+    if (error || !data)
+      throw Error("Limite de uso por minuto atingido. Use o motor próprio.");
+    try {
+      const r = await callProvider(
+        body.provider,
+        body.message,
+        modelContext(state, user),
+        previous,
+      );
+      const proposal = r.action ? prepareAction(r.action, state, user) : {};
+      return Response.json(
+        { ...r, ...proposal },
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    } catch {
+      const answer = localAnswer(
+        body.message,
+        state,
+        user,
+        previous,
+        body.workId,
+      );
+      return Response.json(
+        {
+          ...answer,
+          text:
+            "O provedor não respondeu ou atingiu sua cota. Continuei com o motor próprio.\n\n" +
+            answer.text,
+        },
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    }
+  } catch (e) {
+    return Response.json(
+      { error: (e as Error).message },
+      { status: 400, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+};

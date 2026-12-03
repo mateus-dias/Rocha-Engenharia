@@ -2,6 +2,7 @@ import React, { Component, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import App from "./App";
+import CloudGate from "./cloud/CloudGate";
 import "./styles.css";
 class Boundary extends Component<{ children: ReactNode }, { error: boolean }> {
   state = { error: false };
@@ -27,7 +28,9 @@ createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <Boundary>
       <BrowserRouter>
-        <App />
+        <CloudGate>
+          <App />
+        </CloudGate>
       </BrowserRouter>
     </Boundary>
   </React.StrictMode>,
