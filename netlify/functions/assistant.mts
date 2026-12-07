@@ -1,3 +1,4 @@
+import { queryRecords } from "../../src/assistant/query";
 import { env } from "../../src/cloud/env";
 import { authenticate } from "../../src/cloud/server";
 import {
@@ -48,7 +49,7 @@ export default async (req: Request) => {
     if (error || !data)
       throw Error("Limite de uso por minuto atingido. Use o motor próprio.");
     try {
-      const r = await callProvider(
+      let r = await callProvider(
         body.provider,
         body.message,
         modelContext(state, user),
@@ -67,6 +68,23 @@ export default async (req: Request) => {
               }))
           : [],
       );
+      const toolResults = [];
+      for (let step = 0; r.read && step < 2; step++) {
+        toolResults.push(queryRecords(state, user, r.read));
+        const quota = await db.rpc("rocha_ai_quota", { actor_id: auth.id });
+        if (quota.error || !quota.data)
+          throw Error("Limite de consultas atingido. Aguarde um minuto.");
+        r = await callProvider(
+          body.provider,
+          body.message,
+          { ...modelContext(state, user), toolResults },
+          previous,
+        );
+      }
+      if (r.read)
+        throw Error(
+          "A consulta requer mais detalhes. Informe a obra e o registro procurado.",
+        );
       const proposal = r.action ? prepareAction(r.action, state, user) : {};
       return Response.json(
         { ...r, ...proposal },

@@ -650,9 +650,9 @@ export default function Assistant() {
                   checked={consent}
                   onChange={(e) => setConsent(e.target.checked)}
                 />
-                Autorizo enviar meus pedidos e contexto reduzido das obras a{" "}
-                {provider}. Consulte a política do provedor; planos gratuitos
-                podem usar conteúdo para melhorar modelos.
+                Autorizo enviar meus pedidos e registros autorizados necessários
+                ao pedido a {provider}. Consulte a política do provedor; planos
+                gratuitos podem usar conteúdo para melhorar modelos.
               </label>
             )}
           </div>

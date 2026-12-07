@@ -47,3 +47,13 @@ Pedidos e contexto reduzido só são enviados depois da seleção do provedor e 
 ## Aceite técnico obrigatório antes de afirmar que está pronto
 
 Testar os dois administradores reais; cadastro no computador e leitura após atualização no celular; perfil limitado sem acesso a outra obra; token inválido e usuário desativado bloqueados; importação do modelo Excel e cronograma; comparação previsto/realizado, Gantt/Curva S; medições/faturamentos/recebimentos distintos; compra e financeiro vinculados; diário; PDF/XLSX/CSV A4; PWA Android/iOS; fluxo de redefinição de senha; cota/erro de IA; backup e restauração. Registrar quais testes usaram banco real e quais usaram mocks.
+
+## Validação real em 07/12/2026
+
+- Duas contas Auth criadas pelo titular, com confirmação administrativa porque os endereços não recebem e-mails; perfis Administrador vinculados ao ambiente real.
+- Banco inicializado sem dados demo. Login real de Mateus confirmado; cadastro da obra técnica VALIDACAO TECNICA 0712 pelo chat, gravação e leitura após recarregar confirmados. Pedido sem token à Function workspace recebeu HTTP 401.
+- Variáveis Supabase e Gemini configuradas. Gemini autentica o catálogo de modelos, mas geração de texto retornou HTTP 503 com gemini-3.8-flash e gemini-3.1-flash-lite. Não afirmar IA operacional antes de resposta generativa real e ação revisada.
+- URL /?online=1 seleciona o teste autenticado somente nesta sessão do navegador. /?online=0 retorna à demonstração. A demonstração padrão foi preservada até passar a validação completa.
+- Groq e OpenRouter dependem de login, aceites e emissão/configuração das chaves. Nenhuma cobrança foi ativada.
+- O agente dispõe de consulta paginada validada pelo servidor para localizar registros além do contexto inicial. Até duas consultas adicionais por pedido, com proteção por perfil e cota. Testes cobrem 160 registros, totais antes de paginar e restrição de obras.
+- Importação Excel abre dentro da conversa, com reconhecimento e revisão do importador existente antes de gravar. A planilha original do cliente ainda precisa ser usada na validação final.
