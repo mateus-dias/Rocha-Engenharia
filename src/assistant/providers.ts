@@ -84,8 +84,8 @@ export async function callProvider(
   if (!response.ok)
     throw Error(
       response.status === 429
-        ? "Cota do provedor atingida."
-        : "Provedor indisponível ou configuração inválida.",
+        ? "Cota do provedor atingida (HTTP 429)."
+        : `Provedor indisponível ou configuração inválida (HTTP ${response.status}).`,
     );
   const data = await response.json();
   const raw =
@@ -98,4 +98,40 @@ export async function callProvider(
   if (typeof result.text !== "string" || result.text.length > 12000)
     throw Error("Resposta inválida do provedor.");
   return { ...result, source: provider };
+}
+
+// Diagnóstico administrativo: só envia uma frase técnica sem dados das obras.
+export async function inspectProvider(provider: string) {
+  const models: string[] = [];
+  if (provider === "gemini") {
+    const key = getEnv("GEMINI_API_KEY");
+    if (!key) throw Error("Chave Gemini não configurada.");
+    const response = await fetch(
+      "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000",
+      {
+        headers: { "x-goog-api-key": key },
+        signal: AbortSignal.timeout(14000),
+      },
+    );
+    if (!response.ok) throw Error(`Catálogo Gemini: HTTP ${response.status}.`);
+    const data = await response.json();
+    for (const m of data.models || [])
+      if (m.supportedGenerationMethods?.includes("generateContent"))
+        models.push(String(m.name).replace(/^models\//, ""));
+  }
+  let result = "";
+  try {
+    const answer = await callProvider(
+      provider,
+      'Responda apenas JSON com text igual a "Conexão validada" e sem action.',
+      {},
+    );
+    result = answer.text;
+  } catch (e) {
+    result = (e as Error).message;
+  }
+  return {
+    text: `${provider}: ${result}\nModelo configurado: ${getEnv(provider === "gemini" ? "GEMINI_MODEL" : provider === "groq" ? "GROQ_MODEL" : "OPENROUTER_MODEL") || "ausente"}.\n${models.length ? "Modelos disponíveis na conta: " + models.join(", ") : ""}`,
+    source: "Diagnóstico do servidor",
+  };
 }

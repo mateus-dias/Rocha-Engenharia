@@ -5,7 +5,7 @@ import {
   prepareAction,
   localAnswer,
 } from "../../src/assistant/engine";
-import { callProvider } from "../../src/assistant/providers";
+import { callProvider, inspectProvider } from "../../src/assistant/providers";
 export default async (req: Request) => {
   try {
     if (req.method !== "POST") return new Response(null, { status: 405 });
@@ -26,6 +26,18 @@ export default async (req: Request) => {
         { providers: enabled },
         { headers: { "Cache-Control": "no-store" } },
       );
+    if (body.operation === "diagnostics") {
+      if (user.role !== "Administrador" || !enabled.includes(body.provider))
+        throw Error(
+          "Diagnóstico exclusivo do administrador para provedores habilitados.",
+        );
+      const quota = await db.rpc("rocha_ai_quota", { actor_id: auth.id });
+      if (quota.error || !quota.data)
+        throw Error("Aguarde um minuto para repetir o diagnóstico.");
+      return Response.json(await inspectProvider(body.provider), {
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
     if (!enabled.includes(body.provider) || body.consent !== true)
       throw Error(
         "Escolha um provedor habilitado e autorize o envio dos dados reduzidos.",
@@ -60,7 +72,7 @@ export default async (req: Request) => {
         { ...r, ...proposal },
         { headers: { "Cache-Control": "no-store" } },
       );
-    } catch {
+    } catch (providerError) {
       const answer = localAnswer(
         body.message,
         state,
@@ -72,7 +84,7 @@ export default async (req: Request) => {
         {
           ...answer,
           text:
-            "O provedor não respondeu ou atingiu sua cota. Continuei com o motor próprio.\n\n" +
+            `Não foi possível usar a IA: ${(providerError as Error).message} Continuei com o motor próprio.\n\n` +
             answer.text,
         },
         { headers: { "Cache-Control": "no-store" } },

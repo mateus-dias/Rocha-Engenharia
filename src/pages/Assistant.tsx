@@ -108,6 +108,7 @@ export default function Assistant() {
     const timer = setInterval(() => {
       if (
         sending.current ||
+        importing ||
         listening ||
         draft.trim() ||
         Date.now() - lastActivity.current < 30 * 60_000
@@ -611,6 +612,37 @@ export default function Assistant() {
                 ))}
               </select>
             </label>
+            {ctx.user.role === "Administrador" && provider !== "local" && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  setError("");
+                  try {
+                    const answer = await request({
+                      operation: "diagnostics",
+                      provider,
+                      message: "",
+                    });
+                    setMessages((m) => [
+                      ...m.slice(-99),
+                      {
+                        id: crypto.randomUUID(),
+                        role: "assistant",
+                        text: answer.text,
+                      },
+                    ]);
+                  } catch (e) {
+                    setError((e as Error).message);
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                Verificar conexão
+              </button>
+            )}
             {provider !== "local" && (
               <label className="check-inline">
                 <input
