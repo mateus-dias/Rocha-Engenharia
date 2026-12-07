@@ -2425,3 +2425,19 @@ dialog::backdrop {
     min-height: 42px;
   }
 }
+
+.assistant-import {
+  max-width: 960px;
+  margin: 12px auto;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+}
+.assistant-import .page-heading {
+  margin-top: 16px;
+}
+.assistant-import .table-wrap {
+  max-width: 100%;
+  overflow: auto;
+}

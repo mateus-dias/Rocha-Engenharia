@@ -1,6 +1,12 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { State, Kind, Row } from "../domain/models";
-export const demoMode = import.meta.env.VITE_DEMO_MODE === "true";
+// Teste opt-in do ambiente autenticado; mantém a demonstração pública intacta.
+const onlineChoice = new URLSearchParams(location.search).get("online");
+if (onlineChoice === "1") sessionStorage.setItem("rocha-online-preview", "1");
+if (onlineChoice === "0") sessionStorage.removeItem("rocha-online-preview");
+export const demoMode =
+  import.meta.env.VITE_DEMO_MODE === "true" &&
+  sessionStorage.getItem("rocha-online-preview") !== "1";
 export let supabase: SupabaseClient | null = null;
 export let cloudUserId = "";
 let revision = 0;

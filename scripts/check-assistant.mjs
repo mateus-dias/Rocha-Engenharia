@@ -62,6 +62,11 @@ try {
     .getByRole("heading", { name: "Como posso ajudar sua obra hoje?" })
     .waitFor();
   ok("Chat é a primeira tela após login");
+  await page.getByRole("button", { name: "Importar planilha", exact: true }).click();
+  await page.getByLabel("Arquivo de orçamento", { exact: true }).waitFor();
+  assert.equal(new URL(page.url()).pathname, "/");
+  await page.getByRole("button", { name: "Fechar importação", exact: true }).click();
+  ok("Anexo abre importação dentro do chat sem navegar");
   const input = page.getByLabel("Mensagem ao assistente");
   async function send(text) {
     await input.fill(text);

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Send,
@@ -29,6 +29,7 @@ import { fields, titles } from "../components/Fields";
 import { demoMode, supabase } from "../cloud/client";
 import { buildReport } from "../exports/model";
 import { exportReport } from "../exports/files";
+const ImportBudget = lazy(() => import("./ImportBudget"));
 type SpeechEvent = {
   results: ArrayLike<ArrayLike<{ transcript: string }>> & { length: number };
   resultIndex: number;
@@ -53,6 +54,8 @@ type Message = {
 };
 export default function Assistant() {
   const ctx = useApp(),
+    [importing, setImporting] = useState(false),
+    [importBusy, setImportBusy] = useState(false),
     [messages, setMessages] = useState<Message[]>([]),
     [draft, setDraft] = useState(""),
     [busy, setBusy] = useState(false),
@@ -117,7 +120,7 @@ export default function Assistant() {
       lastActivity.current = Date.now();
     }, 60_000);
     return () => clearInterval(timer);
-  }, [draft, listening]);
+  }, [draft, listening, importing]);
   async function request(body: Record<string, unknown>, path = "assistant") {
     const {
       data: { session },
@@ -416,11 +419,17 @@ export default function Assistant() {
                   )}
                 {m.answer.links && (
                   <div className="assistant-links">
-                    {m.answer.links.map((l) => (
-                      <Link key={l.to} to={l.to}>
-                        {l.label}
-                      </Link>
-                    ))}
+                    {m.answer.links.map((l) =>
+                      l.to === "/importar" ? (
+                        <button key={l.to} onClick={() => setImporting(true)}>
+                          {l.label}
+                        </button>
+                      ) : (
+                        <Link key={l.to} to={l.to}>
+                          {l.label}
+                        </Link>
+                      ),
+                    )}
                   </div>
                 )}
                 {m.answer.action && m.id !== pendingMessage && (
@@ -436,6 +445,32 @@ export default function Assistant() {
             )}
           </article>
         ))}
+        {importing && (
+          <section
+            className="assistant-import"
+            aria-label="Importar planilha na conversa"
+          >
+            <button disabled={importBusy} onClick={() => setImporting(false)}>
+              <X size={16} /> Fechar importação
+            </button>
+            <Suspense
+              fallback={<p role="status">Preparando leitura da planilha…</p>}
+            >
+              <ImportBudget
+                embedded
+                onBusy={setImportBusy}
+                onComplete={(text) => {
+                  setImporting(false);
+                  lastActivity.current = Date.now();
+                  setMessages((m) => [
+                    ...m.slice(-99),
+                    { id: crypto.randomUUID(), role: "assistant", text },
+                  ]);
+                }}
+              />
+            </Suspense>
+          </section>
+        )}
         {pending && (
           <section className="assistant-review">
             <h2>
@@ -623,9 +658,14 @@ export default function Assistant() {
             }}
           />
           <div className="assistant-compose-actions">
-            <Link to="/importar" aria-label="Importar planilha">
+            <button
+              type="button"
+              aria-label="Importar planilha"
+              disabled={busy || importBusy}
+              onClick={() => setImporting(true)}
+            >
               <Paperclip size={19} />
-            </Link>
+            </button>
             <span>
               {listening
                 ? "Ouvindo… revise o texto antes de enviar"

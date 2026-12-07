@@ -13,7 +13,15 @@ import {
   type ImportPreview,
 } from "../imports/budget";
 import { Metric } from "../components/ui-elements";
-export default function ImportBudget() {
+export default function ImportBudget({
+  embedded = false,
+  onComplete,
+  onBusy,
+}: {
+  embedded?: boolean;
+  onComplete?: (message: string) => void;
+  onBusy?: (busy: boolean) => void;
+} = {}) {
   const { state, allowed, user, can, replace, notify, workId, setWorkId } =
       useApp(),
     navigate = useNavigate();
@@ -30,6 +38,7 @@ export default function ImportBudget() {
     [updateContract, setUpdateContract] = useState(false);
   async function load(file: File) {
     setBusy(true);
+    onBusy?.(true);
     setError("");
     try {
       const bytes = await file.arrayBuffer();
@@ -48,6 +57,7 @@ export default function ImportBudget() {
       setError((e as Error).message);
     } finally {
       setBusy(false);
+      onBusy?.(false);
     }
   }
   function remap(mapping: ColumnMapping, header?: number) {
@@ -59,6 +69,7 @@ export default function ImportBudget() {
   async function commit() {
     if (!book || !preview) return;
     setBusy(true);
+    onBusy?.(true);
     setError("");
     try {
       const next = importBudget(
@@ -82,11 +93,16 @@ export default function ImportBudget() {
       notify(
         `${preview.lines.length} serviços importados. Nenhum recebimento foi criado.`,
       );
-      navigate("/orcamentos/" + next.budgets.at(-1)!.id);
+      if (embedded)
+        onComplete?.(
+          `${preview.lines.length} serviços e orçamento importados na obra ${next.works.find((w) => w.id === next.budgets.at(-1)!.workId)?.name || name}. Total: ${money(preview.total)}. Nenhum recebimento foi criado.`,
+        );
+      else navigate("/orcamentos/" + next.budgets.at(-1)!.id);
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setBusy(false);
+      onBusy?.(false);
     }
   }
   if (!can("budgets.create"))
@@ -107,7 +123,7 @@ export default function ImportBudget() {
             cronograma.
           </p>
         </div>
-        <Link to="/orcamentos">Voltar aos orçamentos</Link>
+        {!embedded && <Link to="/orcamentos">Voltar aos orçamentos</Link>}
       </div>
       <section className="panel">
         <label className="upload-area">
