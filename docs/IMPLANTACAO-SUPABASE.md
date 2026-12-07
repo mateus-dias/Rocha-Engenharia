@@ -26,7 +26,11 @@ Valide também dois administradores reais, leitura após atualização em outro 
 
 Planos gratuitos têm limites e podem mudar. Não prometer uso ilimitado ou disponibilidade permanente. Se um provedor falhar, a interface informa a falha e oferece o processamento local de comandos reconhecidos.
 
-O modo demonstrativo padrão permanece disponível durante a validação. O parâmetro /?online=1 seleciona o ambiente autenticado na sessão; /?online=0 retorna à demonstração. A troca definitiva para produção depende da validação real do ambiente.
+Em produção, VITE_DEMO_MODE=false exige autenticação Supabase e banco centralizado no endereço principal. O modo demonstrativo é um build separado para testes locais; parâmetros de prévia não substituem a autenticação em produção.
+
+Na validação de entrega, os dois administradores passaram no login real. Gemini passou na geração, proposta de edição revisada e persistência após recarregar. Groq passou na geração e consulta de registros, com tratamento de limite por minuto. A planilha original passou em teste local com importação dentro do chat e persistência; o arquivo privado não deve ser incluído no repositório. A suíte passou com 77 testes, e a interface com 11 verificações mais o fluxo da planilha original. OpenRouter e voz em dispositivos reais ainda precisam de validação própria. Não interpretar esses resultados como garantia de disponibilidade permanente.
+
+O cadastro público e a entrada anônima devem ficar desativados. Novos usuários são concedidos pelo administrador. Recuperação de senha por e-mail exige um endereço capaz de receber mensagens; contas sem caixa postal dependem da redefinição administrativa pelo titular.
 
 ## Dependências
 
