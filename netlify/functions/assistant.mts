@@ -11,7 +11,7 @@ export default async (req: Request) => {
     if (req.method !== "POST") return new Response(null, { status: 405 });
     const { db, state, user, auth } = await authenticate(req),
       raw = await req.text();
-    if (raw.length > 16000) throw Error("Pedido muito longo.");
+    if (raw.length > 48000) throw Error("Pedido muito longo.");
     const body = JSON.parse(raw);
     if (typeof body.message !== "string" || body.message.length > 6000)
       throw Error("Pedido inválido.");
@@ -41,6 +41,19 @@ export default async (req: Request) => {
         body.message,
         modelContext(state, user),
         previous,
+        Array.isArray(body.history)
+          ? body.history
+              .slice(-12)
+              .filter(
+                (m: { role?: string; text?: string }) =>
+                  ["user", "assistant"].includes(m.role || "") &&
+                  typeof m.text === "string",
+              )
+              .map((m: { role: string; text: string }) => ({
+                role: m.role,
+                text: m.text.slice(0, 2000),
+              }))
+          : [],
       );
       const proposal = r.action ? prepareAction(r.action, state, user) : {};
       return Response.json(

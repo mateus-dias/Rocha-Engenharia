@@ -158,9 +158,11 @@ export default function App() {
   );
   const selected = eligible.filter(
     (w) =>
-      (!workId || w.id === workId) &&
-      (!client || w.client === client) &&
-      (!situation || workStatus(w, state) === situation),
+      (location.pathname === "/" || !workId || w.id === workId) &&
+      (location.pathname === "/" || !client || w.client === client) &&
+      (location.pathname === "/" ||
+        !situation ||
+        workStatus(w, state) === situation),
   );
   const ids = new Set(selected.map((w) => w.id));
   const allowed = {
@@ -251,7 +253,11 @@ export default function App() {
         replace,
       }}
     >
-      <div className="app-shell">
+      <div
+        className={
+          location.pathname === "/" ? "app-shell assistant-page" : "app-shell"
+        }
+      >
         <aside className={`sidebar ${mobile ? "show" : ""}`}>
           <div className="brand">
             <img src="/logo.png" alt="Rocha Engenharia" />
@@ -304,99 +310,105 @@ export default function App() {
             <div className="breadcrumb">
               Rocha Engenharia <span>/</span> <strong>Gestão de obras</strong>
             </div>
-            <div className="global-search">
-              <Search size={16} />
-              <input
-                aria-label="Buscar obras"
-                placeholder="Buscar obras…"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-              {query && (
-                <div className="search-results">
-                  {result.length ? (
-                    result.map((w) => (
-                      <Link to={"/obras/" + w.id} key={w.id}>
-                        {w.name}
-                        <small>{w.client}</small>
-                      </Link>
-                    ))
-                  ) : (
-                    <p>Nenhuma obra encontrada.</p>
-                  )}
-                </div>
-              )}
-            </div>
+            {location.pathname !== "/" && (
+              <div className="global-search">
+                <Search size={16} />
+                <input
+                  aria-label="Buscar obras"
+                  placeholder="Buscar obras…"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+                {query && (
+                  <div className="search-results">
+                    {result.length ? (
+                      result.map((w) => (
+                        <Link to={"/obras/" + w.id} key={w.id}>
+                          {w.name}
+                          <small>{w.client}</small>
+                        </Link>
+                      ))
+                    ) : (
+                      <p>Nenhuma obra encontrada.</p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
             <span className="demo-pill">
               {demoMode ? "Ambiente demonstrativo" : "Banco centralizado"}
             </span>
           </header>
-          <div className="filterbar">
-            <label>
-              <Building2 size={16} />
+          {location.pathname !== "/" && (
+            <div className="filterbar">
+              <label>
+                <Building2 size={16} />
+                <select
+                  aria-label="Selecionar obra"
+                  value={workId}
+                  onChange={(e) => setWorkId(e.target.value)}
+                >
+                  <option value="">Todas as obras</option>
+                  {eligible.map((w) => (
+                    <option value={w.id} key={w.id}>
+                      {w.name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown size={14} />
+              </label>
               <select
-                aria-label="Selecionar obra"
-                value={workId}
-                onChange={(e) => setWorkId(e.target.value)}
+                aria-label="Filtrar cliente"
+                value={client}
+                onChange={(e) => setClient(e.target.value)}
               >
-                <option value="">Todas as obras</option>
-                {eligible.map((w) => (
-                  <option value={w.id} key={w.id}>
-                    {w.name}
-                  </option>
-                ))}
+                <option value="">Todos os clientes</option>
+                {[...new Set(eligible.map((w) => String(w.client)))].map(
+                  (c) => (
+                    <option key={c}>{c}</option>
+                  ),
+                )}
               </select>
-              <ChevronDown size={14} />
-            </label>
-            <select
-              aria-label="Filtrar cliente"
-              value={client}
-              onChange={(e) => setClient(e.target.value)}
-            >
-              <option value="">Todos os clientes</option>
-              {[...new Set(eligible.map((w) => String(w.client)))].map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
-            <select
-              aria-label="Filtrar situação das obras"
-              value={situation}
-              onChange={(e) => setSituation(e.target.value)}
-            >
-              <option value="">Todas as situações</option>
-              {[...new Set(eligible.map((w) => workStatus(w, state)))].map(
-                (s) => (
-                  <option key={s}>{s}</option>
-                ),
+              <select
+                aria-label="Filtrar situação das obras"
+                value={situation}
+                onChange={(e) => setSituation(e.target.value)}
+              >
+                <option value="">Todas as situações</option>
+                {[...new Set(eligible.map((w) => workStatus(w, state)))].map(
+                  (s) => (
+                    <option key={s}>{s}</option>
+                  ),
+                )}
+              </select>
+              {demoMode && (
+                <div className="profile-switch">
+                  <label>
+                    Testar perfil{" "}
+                    <select
+                      aria-label="Testar perfil demonstrativo"
+                      value={userId}
+                      onChange={(e) => {
+                        login(e.target.value);
+                        setWorkId("");
+                        setClient("");
+                        setSituation("");
+                        notify("Perfil demonstrativo alterado.");
+                      }}
+                    >
+                      {state.users
+                        .filter((u) => u.status === "Ativo")
+                        .map((u) => (
+                          <option value={u.id} key={u.id}>
+                            {u.role} • {u.name}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                </div>
               )}
-            </select>
-            {demoMode && (
-              <div className="profile-switch">
-                <label>
-                  Testar perfil{" "}
-                  <select
-                    aria-label="Testar perfil demonstrativo"
-                    value={userId}
-                    onChange={(e) => {
-                      login(e.target.value);
-                      setWorkId("");
-                      setClient("");
-                      setSituation("");
-                      notify("Perfil demonstrativo alterado.");
-                    }}
-                  >
-                    {state.users
-                      .filter((u) => u.status === "Ativo")
-                      .map((u) => (
-                        <option value={u.id} key={u.id}>
-                          {u.role} • {u.name}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-              </div>
-            )}
-          </div>
+            </div>
+          )}
           <main
             id="main-content"
             className={location.pathname === "/" ? "chat-main" : ""}

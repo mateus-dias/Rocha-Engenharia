@@ -130,6 +130,31 @@ try {
     .waitFor();
   for (const width of [320, 360, 390, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
+    assert.equal(
+      await page
+        .getByRole("button", { name: "Nova conversa", exact: true })
+        .count(),
+      0,
+    );
+    assert.equal(
+      await page.getByLabel("Selecionar obra", { exact: true }).count(),
+      0,
+    );
+    assert(
+      await page.evaluate(() => {
+        const composer = document
+          .querySelector(".assistant-compose")
+          .getBoundingClientRect();
+        const thread = document.querySelector(".assistant-thread");
+        return (
+          composer.bottom <= innerHeight + 1 &&
+          composer.top >= 0 &&
+          document.documentElement.scrollHeight <= innerHeight + 1 &&
+          getComputedStyle(thread).overflowY === "auto"
+        );
+      }),
+      "Compositor fixo e rolagem interna em " + width,
+    );
     assert(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth + 1,

@@ -10,6 +10,7 @@ export async function callProvider(
   message: string,
   context: unknown,
   previous?: unknown,
+  history: { role: string; text: string }[] = [],
 ): Promise<ProviderResult> {
   const env = Object.fromEntries(
     [
@@ -24,7 +25,13 @@ export async function callProvider(
   let url = "",
     headers: Record<string, string> = { "Content-Type": "application/json" },
     payload: unknown;
-  const prompt = JSON.stringify({ instruction, context, previous, message });
+  const prompt = JSON.stringify({
+    instruction,
+    context,
+    previous,
+    history,
+    message,
+  });
   if (provider === "gemini") {
     if (!env.GEMINI_API_KEY || !env.GEMINI_MODEL)
       throw Error("Gemini não configurado.");
@@ -57,7 +64,7 @@ export async function callProvider(
         { role: "system", content: instruction },
         {
           role: "user",
-          content: JSON.stringify({ context, previous, message }),
+          content: JSON.stringify({ context, previous, history, message }),
         },
       ],
       temperature: 0.2,

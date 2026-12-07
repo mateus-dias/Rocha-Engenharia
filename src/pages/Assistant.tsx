@@ -4,8 +4,6 @@ import {
   Send,
   Mic,
   Square,
-  Plus,
-  MessageSquare,
   Check,
   X,
   Paperclip,
@@ -65,7 +63,9 @@ export default function Assistant() {
     [error, setError] = useState(""),
     [pending, setPending] = useState<AgentAction | undefined>(),
     [pendingMessage, setPendingMessage] = useState("");
-  const end = useRef<HTMLDivElement>(null),
+  const thread = useRef<HTMLDivElement>(null),
+    lastActivity = useRef(Date.now()),
+    end = useRef<HTMLDivElement>(null),
     speech = useRef<SpeechEngine | null>(null),
     recorder = useRef<MediaRecorder | null>(null),
     stream = useRef<MediaStream | null>(null),
@@ -83,18 +83,41 @@ export default function Assistant() {
     };
   }, []);
   useEffect(() => {
-    end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    thread.current?.scrollTo({
+      top: thread.current.scrollHeight,
+      behavior: "smooth",
+    });
   }, [messages, busy]);
   useEffect(() => {
     if (demoMode) return;
     async function load() {
       try {
         const r = await request({ operation: "providers", message: "" });
-        if (active.current) setProviders(r.providers || []);
+        if (active.current) {
+          setProviders(r.providers || []);
+          if (r.providers?.length) setProvider(r.providers[0]);
+        }
       } catch {}
     }
     void load();
   }, []);
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (
+        sending.current ||
+        listening ||
+        draft.trim() ||
+        Date.now() - lastActivity.current < 30 * 60_000
+      )
+        return;
+      setMessages([]);
+      setPending(undefined);
+      setPendingMessage("");
+      setError("");
+      lastActivity.current = Date.now();
+    }, 60_000);
+    return () => clearInterval(timer);
+  }, [draft, listening]);
   async function request(body: Record<string, unknown>, path = "assistant") {
     const {
       data: { session },
@@ -114,15 +137,19 @@ export default function Assistant() {
   }
   async function send(text = draft) {
     if (!text.trim() || sending.current) return;
+    lastActivity.current = Date.now();
     sending.current = true;
     setError("");
     setBusy(true);
     setDraft("");
-    setMessages((m) => [...m, { id: crypto.randomUUID(), role: "user", text }]);
+    setMessages((m) => [
+      ...m.slice(-99),
+      { id: crypto.randomUUID(), role: "user", text },
+    ]);
     try {
       let answer: Answer;
       if (provider === "local" || demoMode)
-        answer = localAnswer(text, ctx.state, ctx.user, pending, ctx.workId);
+        answer = localAnswer(text, ctx.state, ctx.user, pending, "");
       else {
         if (!consent)
           throw Error("Autorize o envio ao provedor ou escolha Motor próprio.");
@@ -131,12 +158,15 @@ export default function Assistant() {
           provider,
           consent,
           previous: pending,
-          workId: ctx.workId,
+          workId: "",
+          history: messages
+            .slice(-12)
+            .map(({ role, text }) => ({ role, text: text.slice(0, 2000) })),
         });
       }
       const id = crypto.randomUUID();
       setMessages((m) => [
-        ...m,
+        ...m.slice(-99),
         { id, role: "assistant", text: answer.text, answer },
       ]);
       setPending(answer.action);
@@ -292,25 +322,12 @@ export default function Assistant() {
   }
   return (
     <section className="assistant-shell" aria-label="Assistente Rocha">
-      <header className="assistant-top">
-        <div>
-          <MessageSquare size={20} />
-          <strong>Assistente Rocha</strong>
-          <small>Obras, decisões e ações em uma conversa</small>
-        </div>
-        <button
-          disabled={busy || listening}
-          onClick={() => {
-            setMessages([]);
-            setPending(undefined);
-            setDraft("");
-            setError("");
-          }}
-        >
-          <Plus size={16} /> Nova conversa
-        </button>
-      </header>
-      <div className="assistant-thread" aria-live="polite">
+      <div
+        className="assistant-thread"
+        ref={thread}
+        aria-live="polite"
+        aria-label="Conversa com o assistente"
+      >
         {!messages.length && (
           <div className="assistant-welcome">
             <img src="/logo.png" alt="Rocha Engenharia" />
@@ -539,38 +556,40 @@ export default function Assistant() {
         <div ref={end} />
       </div>
       <div className="assistant-compose">
-        <div className="assistant-provider">
-          <label>
-            Processamento{" "}
-            <select
-              value={provider}
-              onChange={(e) => {
-                setProvider(e.target.value);
-                setConsent(false);
-              }}
-              disabled={busy}
-            >
-              <option value="local">Motor próprio · sem API de IA</option>
-              {providers.map((p) => (
-                <option key={p} value={p}>
-                  {p} · cota do provedor
-                </option>
-              ))}
-            </select>
-          </label>
-          {provider !== "local" && (
-            <label className="check-inline">
-              <input
-                type="checkbox"
-                checked={consent}
-                onChange={(e) => setConsent(e.target.checked)}
-              />
-              Autorizo enviar meus pedidos e contexto reduzido das obras a{" "}
-              {provider}. Consulte a política do provedor; planos gratuitos
-              podem usar conteúdo para melhorar modelos.
+        {providers.length > 0 && (
+          <div className="assistant-provider">
+            <label>
+              Processamento{" "}
+              <select
+                value={provider}
+                onChange={(e) => {
+                  setProvider(e.target.value);
+                  setConsent(false);
+                }}
+                disabled={busy}
+              >
+                <option value="local">Motor próprio · sem API de IA</option>
+                {providers.map((p) => (
+                  <option key={p} value={p}>
+                    {p} · cota do provedor
+                  </option>
+                ))}
+              </select>
             </label>
-          )}
-        </div>
+            {provider !== "local" && (
+              <label className="check-inline">
+                <input
+                  type="checkbox"
+                  checked={consent}
+                  onChange={(e) => setConsent(e.target.checked)}
+                />
+                Autorizo enviar meus pedidos e contexto reduzido das obras a{" "}
+                {provider}. Consulte a política do provedor; planos gratuitos
+                podem usar conteúdo para melhorar modelos.
+              </label>
+            )}
+          </div>
+        )}
         {error && (
           <p className="error" role="alert">
             {error}
@@ -588,7 +607,10 @@ export default function Assistant() {
             value={draft}
             maxLength={6000}
             rows={2}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => {
+              lastActivity.current = Date.now();
+              setDraft(e.target.value);
+            }}
             onKeyDown={(e) => {
               if (
                 e.key === "Enter" &&
@@ -626,10 +648,16 @@ export default function Assistant() {
             </button>
           </div>
         </form>
+        {demoMode && (
+          <small>
+            Prévia demonstrativa · IA externa e sincronização em nuvem ainda não
+            ativadas.
+          </small>
+        )}
         <small>
           O assistente pode interpretar algo incorretamente. Revise dados e
-          ações. O motor próprio não tem créditos de IA; serviços de hospedagem
-          e provedores têm limites.
+          ações. A conversa reinicia após 30 minutos sem atividade. Registros
+          salvos permanecem.
         </small>
       </div>
     </section>
