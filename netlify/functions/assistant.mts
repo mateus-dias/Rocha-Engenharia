@@ -1,3 +1,4 @@
+import { routeAgent } from "../../src/assistant/routing";
 import { queryRecords } from "../../src/assistant/query";
 import { env } from "../../src/cloud/env";
 import { authenticate } from "../../src/cloud/server";
@@ -39,75 +40,65 @@ export default async (req: Request) => {
         headers: { "Cache-Control": "no-store" },
       });
     }
-    if (!enabled.includes(body.provider) || body.consent !== true)
-      throw Error(
-        "Escolha um provedor habilitado e autorize o envio dos dados reduzidos.",
-      );
-    const { data, error } = await db.rpc("rocha_ai_quota", {
-      actor_id: auth.id,
-    });
-    if (error || !data)
-      throw Error("Limite de uso por minuto atingido. Use o motor próprio.");
-    try {
-      let r = await callProvider(
-        body.provider,
-        body.message,
-        modelContext(state, user),
-        previous,
-        Array.isArray(body.history)
-          ? body.history
-              .slice(-12)
-              .filter(
-                (m: { role?: string; text?: string }) =>
-                  ["user", "assistant"].includes(m.role || "") &&
-                  typeof m.text === "string",
-              )
-              .map((m: { role: string; text: string }) => ({
-                role: m.role,
-                text: m.text.slice(0, 2000),
-              }))
-          : [],
-      );
+    const history = Array.isArray(body.history)
+      ? body.history
+          .slice(-8)
+          .filter(
+            (m: { role?: string; text?: string }) =>
+              ["user", "assistant"].includes(m.role || "") &&
+              typeof m.text === "string",
+          )
+          .map((m: { role: string; text: string }) => ({
+            role: m.role,
+            text: m.text.slice(0, 1200),
+          }))
+      : [];
+    const context = modelContext(state, user);
+    const routed = await routeAgent(enabled, async (provider, remaining) => {
+      const deadline =
+        Date.now() +
+        Math.min(remaining, provider === "openrouter" ? 28000 : 14000);
+      const invoke = async (extra: unknown) => {
+        const quota = await db.rpc("rocha_ai_quota", { actor_id: auth.id });
+        if (quota.error || !quota.data)
+          throw Error("Cota temporariamente indisponível");
+        return callProvider(
+          provider,
+          body.message,
+          extra,
+          previous,
+          history,
+          deadline - Date.now(),
+        );
+      };
+      let r = await invoke(context);
       const toolResults = [];
       for (let step = 0; r.read && step < 2; step++) {
         toolResults.push(queryRecords(state, user, r.read));
-        const quota = await db.rpc("rocha_ai_quota", { actor_id: auth.id });
-        if (quota.error || !quota.data)
-          throw Error("Limite de consultas atingido. Aguarde um minuto.");
-        r = await callProvider(
-          body.provider,
-          body.message,
-          { ...modelContext(state, user), toolResults },
-          previous,
-        );
+        r = await invoke({ ...context, toolResults });
       }
-      if (r.read)
-        throw Error(
-          "A consulta requer mais detalhes. Informe a obra e o registro procurado.",
-        );
+      if (r.read) throw Error("Consulta incompleta");
       const proposal = r.action ? prepareAction(r.action, state, user) : {};
-      return Response.json(
-        { ...r, ...proposal },
-        { headers: { "Cache-Control": "no-store" } },
-      );
-    } catch (providerError) {
-      const answer = localAnswer(
+      const calculated = localAnswer(
         body.message,
         state,
         user,
-        previous,
+        undefined,
         body.workId,
       );
-      return Response.json(
-        {
-          ...answer,
-          text:
-            `Não foi possível usar a IA: ${(providerError as Error).message} Continuei com o motor próprio.\n\n` +
-            answer.text,
-        },
-        { headers: { "Cache-Control": "no-store" } },
-      );
-    }
+      return {
+        ...r,
+        ...proposal,
+        chart: !r.action ? calculated.chart : undefined,
+        links: !r.action ? calculated.links : undefined,
+        fallback: false,
+      };
+    });
+    const answer = routed || {
+      ...localAnswer(body.message, state, user, previous, body.workId),
+      fallback: true,
+    };
+    return Response.json(answer, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     return Response.json(
       { error: (e as Error).message },

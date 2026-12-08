@@ -1,3 +1,4 @@
+import { insights } from "./insights";
 import { z } from "zod";
 import {
   type Kind,
@@ -230,7 +231,7 @@ export function localAnswer(
       links: [{ label: "Abrir relatórios", to: "/relatorios" }],
     };
   const writing =
-    /\b(cadastr|cri[ae]|criar|registr|lanc|adicion|edit|alter|atualiz|exclu|apag|remov)/.test(
+    /^(?:por favor[, ]*)?(cadastr|cri[ae]|criar|registr|lanc|adicion|edit|alter|atualiz|exclu|apag|remov)/.test(
       t,
     ) || !!previous;
   if (writing) {
@@ -356,13 +357,27 @@ export function localAnswer(
     };
   return {
     source: "Motor próprio",
-    text: "Não consegui interpretar esse pedido com segurança. Posso resumir as obras, mostrar atrasos, calcular o financeiro e preparar alterações com campos explícitos. Para linguagem mais livre, escolha um provedor externo habilitado, sujeito à disponibilidade e às cotas. Digite “ajuda” para ver exemplos.",
+    text: "Não consegui interpretar esse pedido com segurança. Posso resumir as obras, mostrar atrasos, calcular o financeiro e preparar alterações com campos explícitos. A IA é selecionada automaticamente quando disponível. Digite “ajuda” para ver exemplos.",
   };
 }
 export function modelContext(state: State, user: Row) {
   const v = accessibleState(state, user);
   return {
     date: today(),
+    alerts: insights(state, user),
+    workMetrics: v.works
+      .slice(0, 120)
+      .map((w) => ({
+        id: w.id,
+        name: w.name,
+        status: workStatus(w, v),
+        ...Object.fromEntries(
+          Object.entries(stats(v, [w])).filter(
+            ([, value]) =>
+              typeof value === "number" || typeof value === "boolean",
+          ),
+        ),
+      })),
     userRole: user.role,
     summary: Object.fromEntries(
       Object.entries(stats(v)).filter(

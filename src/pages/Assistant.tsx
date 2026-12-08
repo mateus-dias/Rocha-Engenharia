@@ -1,3 +1,4 @@
+import { insights } from "../assistant/insights";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -59,9 +60,9 @@ export default function Assistant() {
     [messages, setMessages] = useState<Message[]>([]),
     [draft, setDraft] = useState(""),
     [busy, setBusy] = useState(false),
-    [provider, setProvider] = useState("local"),
+    [fallback, setFallback] = useState(demoMode),
+    [source, setSource] = useState("Automático"),
     [providers, setProviders] = useState<string[]>([]),
-    [consent, setConsent] = useState(false),
     [listening, setListening] = useState(false),
     [error, setError] = useState(""),
     [pending, setPending] = useState<AgentAction | undefined>(),
@@ -98,7 +99,7 @@ export default function Assistant() {
         const r = await request({ operation: "providers", message: "" });
         if (active.current) {
           setProviders(r.providers || []);
-          if (r.providers?.length) setProvider(r.providers[0]);
+          setFallback(!r.providers?.length);
         }
       } catch {}
     }
@@ -122,6 +123,18 @@ export default function Assistant() {
     }, 60_000);
     return () => clearInterval(timer);
   }, [draft, listening, importing]);
+  const alerts = insights(ctx.state, ctx.user);
+  useEffect(() => {
+    if (!alerts.length) return;
+    const key = "rocha-alerts:" + ctx.user.id;
+    const signature = JSON.stringify(alerts);
+    if (sessionStorage.getItem(key) !== signature) {
+      ctx.notify(
+        `${alerts.length} alerta(s) requerem atenção. Consulte os avisos no chat.`,
+      );
+      sessionStorage.setItem(key, signature);
+    }
+  }, [JSON.stringify(alerts)]);
   async function request(body: Record<string, unknown>, path = "assistant") {
     const {
       data: { session },
@@ -152,15 +165,12 @@ export default function Assistant() {
     ]);
     try {
       let answer: Answer;
-      if (provider === "local" || demoMode)
+      if (demoMode)
         answer = localAnswer(text, ctx.state, ctx.user, pending, "");
       else {
-        if (!consent)
-          throw Error("Autorize o envio ao provedor ou escolha Motor próprio.");
         answer = await request({
           message: text,
-          provider,
-          consent,
+          provider: "auto",
           previous: pending,
           workId: "",
           history: messages
@@ -168,6 +178,10 @@ export default function Assistant() {
             .map(({ role, text }) => ({ role, text: text.slice(0, 2000) })),
         });
       }
+      setSource(answer.source);
+      setFallback(
+        !!(answer as Answer & { fallback?: boolean }).fallback || demoMode,
+      );
       const id = crypto.randomUUID();
       setMessages((m) => [
         ...m.slice(-99),
@@ -178,6 +192,7 @@ export default function Assistant() {
     } catch (e) {
       setError((e as Error).message);
       setDraft(text);
+      setFallback(true);
     } finally {
       setBusy(false);
       sending.current = false;
@@ -332,6 +347,26 @@ export default function Assistant() {
         aria-live="polite"
         aria-label="Conversa com o assistente"
       >
+        {alerts.length > 0 && (
+          <details className="assistant-review">
+            <summary>
+              {alerts.length} aviso(s) das obras e do financeiro
+            </summary>
+            {alerts.map((a) => (
+              <p key={a.id}>{a.text}</p>
+            ))}
+            <button
+              disabled={busy}
+              onClick={() =>
+                void send(
+                  "Analise os alertas, cruze as informações e recomende ações sem alterar dados.",
+                )
+              }
+            >
+              Analisar avisos
+            </button>
+          </details>
+        )}
         {!messages.length && (
           <div className="assistant-welcome">
             <img src="/logo.png" alt="Rocha Engenharia" />
@@ -592,69 +627,47 @@ export default function Assistant() {
         <div ref={end} />
       </div>
       <div className="assistant-compose">
-        {providers.length > 0 && (
-          <div className="assistant-provider">
-            <label>
-              Processamento{" "}
-              <select
-                value={provider}
-                onChange={(e) => {
-                  setProvider(e.target.value);
-                  setConsent(false);
-                }}
-                disabled={busy}
-              >
-                <option value="local">Motor próprio · sem API de IA</option>
-                {providers.map((p) => (
-                  <option key={p} value={p}>
-                    {p} · cota do provedor
-                  </option>
-                ))}
-              </select>
-            </label>
-            {ctx.user.role === "Administrador" && provider !== "local" && (
+        <small className="muted" aria-label="Processamento automático">
+          {busy ? "Analisando com IA…" : `Processamento automático · ${source}`}
+        </small>
+        {fallback && (
+          <div className="assistant-links" aria-label="Ações guiadas">
+            <p>
+              IA temporariamente indisponível. Escolha uma ação ou tente
+              novamente.
+            </p>
+            {[
+              "Como estão as obras?",
+              "Quais obras estão atrasadas?",
+              "Resumo financeiro",
+              "Gerar relatório",
+              "Cadastre obra",
+              "Cadastre despesa",
+              "Cadastre receita",
+              "Cadastre compra",
+              "Cadastre serviço",
+            ].map((label) => (
               <button
-                type="button"
+                key={label}
                 disabled={busy}
-                onClick={async () => {
-                  setBusy(true);
-                  setError("");
-                  try {
-                    const answer = await request({
-                      operation: "diagnostics",
-                      provider,
-                      message: "",
-                    });
-                    setMessages((m) => [
-                      ...m.slice(-99),
-                      {
-                        id: crypto.randomUUID(),
-                        role: "assistant",
-                        text: answer.text,
-                      },
-                    ]);
-                  } catch (e) {
-                    setError((e as Error).message);
-                  } finally {
-                    setBusy(false);
-                  }
+                onClick={() => {
+                  const a = localAnswer(label, ctx.state, ctx.user);
+                  const id = crypto.randomUUID();
+                  setMessages((m) => [
+                    ...m.slice(-99),
+                    { id, role: "assistant", text: a.text, answer: a },
+                  ]);
+                  setPending(a.action);
+                  setPendingMessage(a.action ? id : "");
+                  setSource(a.source);
                 }}
               >
-                Verificar conexão
+                {label}
               </button>
-            )}
-            {provider !== "local" && (
-              <label className="check-inline">
-                <input
-                  type="checkbox"
-                  checked={consent}
-                  onChange={(e) => setConsent(e.target.checked)}
-                />
-                Autorizo enviar meus pedidos e registros autorizados necessários
-                ao pedido a {provider}. Consulte a política do provedor; planos
-                gratuitos podem usar conteúdo para melhorar modelos.
-              </label>
-            )}
+            ))}
+            <button disabled={busy} onClick={() => setImporting(true)}>
+              Importar Excel
+            </button>
           </div>
         )}
         {error && (

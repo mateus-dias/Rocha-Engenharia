@@ -35,3 +35,13 @@ O cadastro público e a entrada anônima devem ficar desativados. Novos usuário
 ## Dependências
 
 DOMPurify foi atualizado para a versão corrigida usada na exportação PDF. Existem alertas em dependências transitivas Node de arquivamento e ferramentas de desenvolvimento que exigem análise de compatibilidade. Não executar audit --force indiscriminadamente, pois a sugestão pode remover funcionalidades de Excel. Não declarar auditoria sem alertas enquanto houver pendências.
+
+## Assistente automático
+
+O cliente envia pedidos sem selecionar provedores ou marcar autorização por mensagem. O roteamento do servidor tenta os provedores configurados em ordem e muda após falha, cota ou tempo excedido, dentro de um orçamento total de 48 segundos para IA. Cada chamada consome a cota interna; nunca há gravação durante as tentativas. O nome do provedor que respondeu aparece discretamente na conversa.
+
+O acesso de leitura cobre os módulos de gestão autorizados ao perfil, por contexto inicial e consultas paginadas ao estado atual do banco. Credenciais e administração de permissões não são expostas ao modelo. Alterações continuam sujeitas a revisão, validação de campos, permissões e confirmação de gravação. A autorização operacional do titular permite usar os provedores habilitados sem checkbox repetitivo.
+
+Quando todos os provedores falham, o chat oferece ações guiadas de consulta, cadastro, importação e relatórios. A indisponibilidade da rede ou do banco ainda impede gravações online. Cotas gratuitas externas permanecem aplicáveis, sem garantia de uso ilimitado.
+
+Avisos calculados cobrem atrasos, vencimentos em aberto, despesas comprometidas acima do orçamento e medições aprovadas acima do contrato. Uma estimativa de conclusão usa o avanço médio desde o início; explicita a hipótese e não substitui o planejamento. Os avisos são atualizados com os dados carregados e exibidos dentro do sistema; não há promessa de monitoramento externo contínuo, push ou notificações com o aplicativo fechado.
