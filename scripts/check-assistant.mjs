@@ -62,6 +62,9 @@ try {
     .getByRole("heading", { name: "Como posso ajudar sua obra hoje?" })
     .waitFor();
   ok("Chat é a primeira tela após login");
+  assert.equal(await page.locator('.assistant-compose [aria-label="Ações guiadas"]').count(),0);
+  assert.equal(await page.locator('.assistant-thread [aria-label="Ações guiadas"]').count(),1);
+  ok("Ações guiadas pertencem à conversa e não ao compositor fixo");
   await page.getByRole("button", { name: "Importar planilha", exact: true }).click();
   await page.getByLabel("Arquivo de orçamento", { exact: true }).waitFor();
   assert.equal(new URL(page.url()).pathname, "/");

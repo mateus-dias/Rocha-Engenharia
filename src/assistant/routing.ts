@@ -1,9 +1,9 @@
 export const providerOrder = (enabled: string[]) =>
-  ["gemini", "groq", "openrouter"].filter((p) => enabled.includes(p));
+  ["groq", "gemini", "openrouter"].filter((p) => enabled.includes(p));
 export async function routeAgent<T>(
   enabled: string[],
   run: (provider: string, remaining: number) => Promise<T>,
-  budget = 48000,
+  budget = 20000,
 ) {
   const deadline = Date.now() + budget;
   for (const provider of providerOrder(enabled)) {

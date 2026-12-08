@@ -42,7 +42,7 @@ export default async (req: Request) => {
     }
     const history = Array.isArray(body.history)
       ? body.history
-          .slice(-8)
+          .slice(-4)
           .filter(
             (m: { role?: string; text?: string }) =>
               ["user", "assistant"].includes(m.role || "") &&
@@ -50,14 +50,17 @@ export default async (req: Request) => {
           )
           .map((m: { role: string; text: string }) => ({
             role: m.role,
-            text: m.text.slice(0, 1200),
+            text: m.text.slice(0, 800),
           }))
       : [];
     const context = modelContext(state, user);
     const routed = await routeAgent(enabled, async (provider, remaining) => {
       const deadline =
         Date.now() +
-        Math.min(remaining, provider === "openrouter" ? 28000 : 14000);
+        Math.min(
+          remaining,
+          provider === "groq" ? 8000 : provider === "gemini" ? 7000 : 5000,
+        );
       const invoke = async (extra: unknown) => {
         const quota = await db.rpc("rocha_ai_quota", { actor_id: auth.id });
         if (quota.error || !quota.data)

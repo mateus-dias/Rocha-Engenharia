@@ -91,7 +91,7 @@ export default function Assistant() {
       top: thread.current.scrollHeight,
       behavior: "smooth",
     });
-  }, [messages, busy]);
+  }, [messages, busy, fallback]);
   useEffect(() => {
     if (demoMode) return;
     async function load() {
@@ -623,6 +623,52 @@ export default function Assistant() {
             </div>
           </section>
         )}
+        {fallback && (
+          <article
+            className="assistant-message assistant"
+            aria-label="Ações guiadas"
+          >
+            <strong>Assistente Rocha</strong>
+            <div className="assistant-links">
+              <p>
+                IA temporariamente indisponível. Escolha uma ação ou tente
+                novamente.
+              </p>
+              {[
+                "Como estão as obras?",
+                "Quais obras estão atrasadas?",
+                "Resumo financeiro",
+                "Gerar relatório",
+                "Cadastre obra",
+                "Cadastre despesa",
+                "Cadastre receita",
+                "Cadastre compra",
+                "Cadastre serviço",
+              ].map((label) => (
+                <button
+                  key={label}
+                  disabled={busy}
+                  onClick={() => {
+                    const a = localAnswer(label, ctx.state, ctx.user);
+                    const id = crypto.randomUUID();
+                    setMessages((m) => [
+                      ...m.slice(-99),
+                      { id, role: "assistant", text: a.text, answer: a },
+                    ]);
+                    setPending(a.action);
+                    setPendingMessage(a.action ? id : "");
+                    setSource(a.source);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+              <button disabled={busy} onClick={() => setImporting(true)}>
+                Importar Excel
+              </button>
+            </div>
+          </article>
+        )}
         {busy && <p role="status">Analisando…</p>}
         <div ref={end} />
       </div>
@@ -630,46 +676,6 @@ export default function Assistant() {
         <small className="muted" aria-label="Processamento automático">
           {busy ? "Analisando com IA…" : `Processamento automático · ${source}`}
         </small>
-        {fallback && (
-          <div className="assistant-links" aria-label="Ações guiadas">
-            <p>
-              IA temporariamente indisponível. Escolha uma ação ou tente
-              novamente.
-            </p>
-            {[
-              "Como estão as obras?",
-              "Quais obras estão atrasadas?",
-              "Resumo financeiro",
-              "Gerar relatório",
-              "Cadastre obra",
-              "Cadastre despesa",
-              "Cadastre receita",
-              "Cadastre compra",
-              "Cadastre serviço",
-            ].map((label) => (
-              <button
-                key={label}
-                disabled={busy}
-                onClick={() => {
-                  const a = localAnswer(label, ctx.state, ctx.user);
-                  const id = crypto.randomUUID();
-                  setMessages((m) => [
-                    ...m.slice(-99),
-                    { id, role: "assistant", text: a.text, answer: a },
-                  ]);
-                  setPending(a.action);
-                  setPendingMessage(a.action ? id : "");
-                  setSource(a.source);
-                }}
-              >
-                {label}
-              </button>
-            ))}
-            <button disabled={busy} onClick={() => setImporting(true)}>
-              Importar Excel
-            </button>
-          </div>
-        )}
         {error && (
           <p className="error" role="alert">
             {error}

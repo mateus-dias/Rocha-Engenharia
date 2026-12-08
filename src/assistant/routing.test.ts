@@ -11,12 +11,12 @@ it("troca automaticamente após falha sem repetir resposta bem sucedida", async 
     ["gemini", "groq", "openrouter"],
     async (p) => {
       calls.push(p);
-      if (p === "gemini") throw Error("429");
+      if (p === "groq") throw Error("429");
       return p;
     },
   );
-  expect(result).toBe("groq");
-  expect(calls).toEqual(["gemini", "groq"]);
+  expect(result).toBe("gemini");
+  expect(calls).toEqual(["groq", "gemini"]);
 });
 it("oferece fallback quando todos falham", async () =>
   expect(

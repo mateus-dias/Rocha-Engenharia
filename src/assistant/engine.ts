@@ -365,19 +365,17 @@ export function modelContext(state: State, user: Row) {
   return {
     date: today(),
     alerts: insights(state, user),
-    workMetrics: v.works
-      .slice(0, 120)
-      .map((w) => ({
-        id: w.id,
-        name: w.name,
-        status: workStatus(w, v),
-        ...Object.fromEntries(
-          Object.entries(stats(v, [w])).filter(
-            ([, value]) =>
-              typeof value === "number" || typeof value === "boolean",
-          ),
+    workMetrics: v.works.slice(0, 40).map((w) => ({
+      id: w.id,
+      name: w.name,
+      status: workStatus(w, v),
+      ...Object.fromEntries(
+        Object.entries(stats(v, [w])).filter(
+          ([, value]) =>
+            typeof value === "number" || typeof value === "boolean",
         ),
-      })),
+      ),
+    })),
     userRole: user.role,
     summary: Object.fromEntries(
       Object.entries(stats(v)).filter(
@@ -398,7 +396,7 @@ export function modelContext(state: State, user: Row) {
       ].map((k) => [
         k,
         (v[k as Kind] || [])
-          .slice(0, 120)
+          .slice(0, 40)
           .map((r) =>
             Object.fromEntries(
               Object.entries(r).filter(
