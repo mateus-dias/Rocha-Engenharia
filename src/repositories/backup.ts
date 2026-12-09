@@ -8,7 +8,7 @@ export function parseBackup(text: string): State {
   const shape = Object.fromEntries(
     [...kinds, "history"].map((k) => [
       k,
-      ["budgets", "diaries", "quotations"].includes(k)
+      ["stock", "budgets", "diaries", "quotations"].includes(k)
         ? z.array(row).max(50000).default([])
         : z.array(row).max(50000),
     ]),

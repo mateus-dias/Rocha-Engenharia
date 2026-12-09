@@ -17,6 +17,7 @@ export interface BudgetLine {
   quantity: number;
   unitPrice: string;
   baseExact: number;
+  costExact?: number;
   referenceUnitPrice: string;
   referenceAmount: number;
   notes: string;
@@ -68,26 +69,50 @@ function detectTotal(
 const schedule = (book: SourceBook) => {
   const result = new Map<string, number[]>();
   for (const sheet of book.sheets.filter((s) => s.role === "Cronograma")) {
-    const header = sheet.rows.findIndex((r) =>
-      r.some((c) => /mes\d/.test(normalize(c.value))),
+    const header = sheet.rows.findIndex(
+      (r) =>
+        r.some((c) => /mes\d/.test(normalize(c.value))) ||
+        (r.some((c) => normalize(c.value) === "descricao") &&
+          r.filter((c) => /^[1-9]\d?$/.test(String(c.value))).length >= 2),
     );
     if (header < 0) continue;
     const cols = sheet.rows[header]
       .map((c, i) => ({ i, text: normalize(c.value) }))
-      .filter((c) => /^mes\d+$/.test(c.text));
+      .filter((c) => /^mes\d+$/.test(c.text) || /^[1-9]\d?$/.test(c.text));
     for (const r of sheet.rows.slice(header + 1)) {
       if (!cols.length) continue;
       const label = text(value(r, 1));
       if (!label || /total|taxa/.test(normalize(label))) continue;
-      const values = cols.map((c) => decimal(value(r, c.i)));
+      const values = cols.map((c) => {
+        const v = value(r, c.i);
+        if (v === "-" || v === null || v === "") return 0;
+        return (
+          decimal(v) ??
+          (String(v).includes("R$") ? (decimal(value(r, c.i + 1)) ?? 0) : null)
+        );
+      });
       if (values.some((v) => v === null)) continue;
       const ns = values as number[];
-      const numbers = ns.some((n) => n > 1) ? ns.map((n) => n / 100) : ns;
+      const total = ns.reduce((a, b) => a + b, 0);
+      const numbers =
+        total > 100.01
+          ? ns.map((n) => n / total)
+          : ns.some((n) => n > 1)
+            ? ns.map((n) => n / 100)
+            : ns;
       if (
         numbers.every((n) => n >= 0 && n <= 1) &&
         Math.abs(numbers.reduce((a, b) => a + b, 0) - 1) < 0.001
-      )
-        result.set(normalize(label), numbers);
+      ) {
+        const normalized = numbers.map(
+          (n) => n / numbers.reduce((a, b) => a + b, 0),
+        );
+        if (!result.has(normalize(label)))
+          result.set(normalize(label), normalized);
+        const code = text(value(r, 0));
+        if (code && !result.has("code:" + code))
+          result.set("code:" + code, normalized);
+      }
     }
   }
   return result;
@@ -114,6 +139,9 @@ export function previewBudget(
     errors.push(
       "Identifique as colunas de descrição, quantidade e preço/total antes de importar.",
     );
+  const includedBDI = normalize(
+    value(sheet.rows[header] || [], mapping.unitPrice),
+  ).includes("combdi");
   const lines: BudgetLine[] = [],
     plans = schedule(book);
   let stage = "Serviços",
@@ -127,11 +155,23 @@ export function previewBudget(
     }
   for (let ri = Math.max(0, header + 1); ri < sheet.rows.length; ri++) {
     const r = sheet.rows[ri],
-      description = text(value(r, mapping.description)),
+      descriptionOriginal = text(value(r, mapping.description)),
       code = text(value(r, mapping.code));
     const quantity = decimal(value(r, mapping.quantity)),
       amount = decimal(value(r, mapping.amount)),
       unitPrice = decimal(value(r, mapping.unitPrice));
+    const shiftedDescription =
+      !descriptionOriginal && quantity !== null && quantity > 0
+        ? r
+            .slice(0, mapping.description)
+            .map((c) => text(c.value))
+            .find((v) => v.length > 45 && /[a-zA-ZÀ-ÿ]/.test(v))
+        : undefined;
+    const description = descriptionOriginal || shiftedDescription || "";
+    if (shiftedDescription)
+      warnings.push(
+        `Linha ${ri + 1}: descrição recuperada da coluna anterior; confira o texto na revisão.`,
+      );
     if (
       !description &&
       (r[mapping.description]?.unresolved ||
@@ -170,7 +210,14 @@ export function previewBudget(
       continue;
     }
     if (quantity === null || quantity <= 0) {
-      if ((amount !== null || unitPrice !== null) && code)
+      if (
+        quantity === null &&
+        decimal(value(r, mapping.unit)) === null &&
+        !text(value(r, mapping.unit))
+      ) {
+        stage = description;
+        skipped++;
+      } else if ((amount !== null || unitPrice !== null) && code)
         errors.push(`Linha ${ri + 1}: quantidade ausente ou inválida.`);
       else skipped++;
       continue;
@@ -205,12 +252,29 @@ export function previewBudget(
       quantity,
       unitPrice: String(rawUnit),
       baseExact: base,
+      ...(includedBDI && mapping.referenceUnitPrice >= 0
+        ? {
+            costExact:
+              (decimal(value(r, mapping.referenceUnitPrice)) ?? rawUnit) *
+              quantity,
+          }
+        : {}),
       referenceUnitPrice: String(
         decimal(value(r, mapping.referenceUnitPrice)) ?? rawUnit,
       ),
       referenceAmount: decimal(value(r, mapping.referenceAmount)) ?? base,
       notes,
-      plan: plans.get(normalize(ownStage)) || [],
+      plan:
+        plans.get(normalize(ownStage)) ||
+        (() => {
+          const parts = code.split(".");
+          while (parts.length) {
+            const found = plans.get("code:" + parts.join("."));
+            if (found) return found;
+            parts.pop();
+          }
+          return [];
+        })(),
       sourceCells: JSON.stringify(r),
     });
   }
@@ -240,7 +304,10 @@ export function previewBudget(
     bdiExact = detectTotal(sheet, mapping, "taxabdi") ?? exact * bdi,
     total = sourceTotal ?? exact + bdiExact;
   const roundedTotal = Math.round(total * 100),
-    subtotal = Math.round(exact * 100);
+    subtotal = Math.round(
+      lines.reduce((a, l) => a + (l.costExact ?? l.baseExact), 0) * 100,
+    );
+  if (includedBDI && subtotal > 0) bdi = roundedTotal / subtotal - 1;
   let referenceTotal = 0;
   if (mapping.referenceAmount >= 0)
     referenceTotal = Math.round(
@@ -251,7 +318,9 @@ export function previewBudget(
       ) ?? lines.reduce((a, l) => a + l.referenceAmount, 0) * (1 + bdi)) * 100,
     );
   const groups = new Set(lines.map((l) => l.stage));
-  const missing = [...groups].filter((g) => !plans.has(normalize(g)));
+  const missing = [...groups].filter((g) =>
+    lines.some((l) => l.stage === g && !l.plan.length),
+  );
   if (plans.size && missing.length)
     warnings.push(
       "Etapas sem distribuição reconhecida no cronograma: " +
@@ -313,10 +382,16 @@ export function allocateCents(total: number, weights: number[]): number[] {
     });
   return parts.sort((a, b) => a.i - b.i).map((p) => p.n);
 }
-const addDays = (date: string, count: number) => {
-  const d = new Date(date + "T12:00:00");
-  d.setDate(d.getDate() + count);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const addMonths = (date: string, count: number) => {
+  const d = new Date(date + "T12:00:00Z"),
+    originalDay = d.getUTCDate();
+  d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth() + count);
+  const last = new Date(
+    Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0),
+  ).getUTCDate();
+  d.setUTCDate(Math.min(originalDay, last));
+  return d.toISOString().slice(0, 10);
 };
 export interface ImportOptions {
   workId?: string;
@@ -390,14 +465,14 @@ export function importBudget(
       "Há serviços com o mesmo código ou descrição nesta obra. Revise o arquivo ou importe em outra obra para não duplicar o contrato.",
     );
   const budgetId = uid(),
-    end = addDays(options.start, options.months * 30),
+    end = addMonths(options.start, options.months),
     allocated = allocateCents(
       preview.total,
       preview.lines.map((l) => l.baseExact),
     ),
     bases = allocateCents(
       preview.subtotal,
-      preview.lines.map((l) => l.baseExact),
+      preview.lines.map((l) => l.costExact ?? l.baseExact),
     );
   if (options.createWork)
     next.works.push({
@@ -421,16 +496,19 @@ export function importBudget(
     w.amount = num(w, "amount") + preview.total;
   }
   const imported = preview.lines.map((line, i): Row => {
-    const duration = options.months * 30;
     const parts = line.plan.length
       ? line.plan
       : Array.from({ length: options.months }, () => 1 / options.months);
     let cumulative = 0;
     const points = parts.map((fraction, index) => {
       cumulative += fraction * 100;
-      return `${addDays(options.start, Math.round((duration * (index + 1)) / parts.length))}:${Math.min(100, Math.round(cumulative * 1000) / 1000)}`;
+      return `${addMonths(options.start, Math.round((options.months * (index + 1)) / parts.length))}:${Math.min(100, Math.round(cumulative * 1000) / 1000)}`;
     });
-    const last = parts.reduce((a, v, i) => (v > 0 ? i : a), parts.length - 1);
+    const last = parts.reduce((a, v, i) => (v > 0 ? i : a), 0);
+    const first = Math.max(
+      0,
+      parts.findIndex((v) => v > 0),
+    );
     return {
       id: uid(),
       name: line.description,
@@ -453,18 +531,24 @@ export function importBudget(
       sourceCells: line.sourceCells,
       notes: line.notes,
       progress: 0,
-      start: options.start,
-      end: addDays(
+      start: addMonths(
         options.start,
-        Math.round((duration * (last + 1)) / parts.length),
+        Math.round((options.months * first) / parts.length),
+      ),
+      scheduleSource: line.plan.length
+        ? "Cronograma da planilha"
+        : "Distribuição uniforme estimada - revisar datas",
+      end: addMonths(
+        options.start,
+        Math.round((options.months * (last + 1)) / parts.length),
       ),
       plan: points
         .filter(
           (p) =>
             p.split(":")[0] <=
-            addDays(
+            addMonths(
               options.start,
-              Math.round((duration * (last + 1)) / parts.length),
+              Math.round((options.months * (last + 1)) / parts.length),
             ),
         )
         .join(";"),

@@ -68,6 +68,9 @@ export const fields: Record<Kind, Field[]> = {
     notes,
   ],
   works: [
+    f("planningDays", "Antecedência dos alertas (dias)", "select", {
+      options: ["10", "15", "20", "30"],
+    }),
     f("name", "Nome da obra", "text", { required: true }),
     f("code", "Código"),
     f("client", "Cliente", "text", { required: true }),
@@ -110,8 +113,12 @@ export const fields: Record<Kind, Field[]> = {
     f("realEnd", "Término real", "date"),
     f("progress", "Executado (%)", "number", { required: true }),
     f("owner", "Responsável"),
+    f("dailyRiskCost", "Custo estimado por dia de paralisação (R$)", "money"),
     f("dependencyId", "Depende do serviço", "select", { ref: "services" }),
     f("order", "Ordem", "number"),
+    f("materialPlan", "Composição de materiais para planejamento", "textarea", {
+      hint: "Uma linha por material: nome | quantidade total do serviço | unidade | prazo de entrega em dias | estoque disponível. Ex.: Cimento | 100 | saco | 5 | 20. Informe saldo atual e revise compras vinculadas.",
+    }),
     f("plan", "Planejamento acumulado por data", "textarea", {
       hint: "Opcional: 2026-11-01:25;2026-12-01:100. Sem pontos, estimativa linear.",
     }),
@@ -184,6 +191,7 @@ export const fields: Record<Kind, Field[]> = {
     f("due", "Vencimento do pagamento", "date", { required: true }),
     f("delivery", "Entrega prevista", "date", { required: true }),
     f("realDelivery", "Entrega real", "date"),
+    f("receivedQuantity", "Quantidade já recebida", "number"),
     f("status", "Situação", "select", {
       options: [
         "Solicitada",
@@ -216,16 +224,29 @@ export const fields: Record<Kind, Field[]> = {
       hint: "Selecione as obras abaixo. Vazio: todas, exceto para Cliente.",
     }),
   ],
+  stock: [
+    work,
+    f("name", "Material", "text", { required: true }),
+    f("quantity", "Saldo físico atual", "number", { required: true }),
+    f("reserved", "Quantidade reservada", "number"),
+    f("unit", "Unidade", "text", { required: true }),
+    f("supplierId", "Fornecedor", "select", { ref: "contacts" }),
+    f("leadDays", "Prazo de entrega (dias)", "number"),
+    f("date", "Data da conferência", "date"),
+    notes,
+  ],
   contacts: [
     f("name", "Nome", "text", { required: true }),
     f("type", "Tipo", "select", { options: ["Cliente", "Fornecedor"] }),
     f("email", "E-mail", "email"),
     f("phone", "Telefone"),
+    f("leadDays", "Prazo habitual de entrega (dias)", "number"),
     f("address", "Endereço"),
     notes,
   ],
 };
 export const titles: Record<Kind, string> = {
+  stock: "material no almoxarifado",
   quotations: "cotação",
   budgets: "orçamento",
   diaries: "diário",

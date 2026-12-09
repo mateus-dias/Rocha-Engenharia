@@ -4,6 +4,7 @@ import { type State, type Row } from "../domain/models";
 const querySchema = z
   .object({
     kind: z.enum([
+      "stock",
       "works",
       "services",
       "measurements",

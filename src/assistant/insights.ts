@@ -1,3 +1,4 @@
+import { procurement } from "./procurement";
 import { type State, type Row, num, today, money } from "../domain/models";
 import { accessibleState } from "../domain/access";
 import { stats, workStatus } from "../domain/rules";
@@ -54,5 +55,12 @@ export function insights(state: State, user: Row) {
         id: `due:${e.id}`,
         text: `${e.name}: vencimento em atraso, saldo ${money(num(e, "amount") - num(e, "settled"))}.`,
       });
+  for (const item of procurement(state, user).items)
+    for (const material of item.materials)
+      if (material.toBuy > 0 && material.orderBy <= today())
+        alerts.push({
+          id: `procurement:${item.serviceId}:${material.name}`,
+          text: `${item.work}: revisar compra de ${material.name} para ${item.service}; necessidade estimada ${material.toBuy} ${material.unit || ""}. Data limite de pedido ${material.orderBy}. Conciliar estoque e compras antes de pedir.`,
+        });
   return alerts;
 }

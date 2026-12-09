@@ -11,6 +11,7 @@ import { Badge, Progress, Empty, Metric } from "../components/ui-elements";
 import { Link } from "react-router-dom";
 import { Pencil, Trash2, Copy, Plus } from "lucide-react";
 export const names: Record<Kind, string> = {
+  stock: "Almoxarifado",
   quotations: "Cotações",
   budgets: "Orçamentos",
   diaries: "Diário de obras",
@@ -24,6 +25,8 @@ export const names: Record<Kind, string> = {
   contacts: "Clientes e fornecedores",
 };
 const descriptions: Record<Kind, string> = {
+  stock:
+    "Saldo físico, reservas e prazo de entrega por material e obra. Atualize após entradas e consumo.",
   quotations: "Consulte preços por produto e fornecedor.",
   budgets: "Orçamentos importados com memória de cálculo e origem rastreável.",
   diaries: "Registre a rotina, equipe, materiais e ocorrências da obra.",
@@ -210,11 +213,19 @@ export default function Records({
                                 ?.name ||
                               "—"}
                     </p>
+                    {kind === "stock" && (
+                      <p>
+                        Saldo: {num(r, "quantity")} {r.unit} · Reservado:{" "}
+                        {num(r, "reserved")} · Livre:{" "}
+                        {Math.max(0, num(r, "quantity") - num(r, "reserved"))} ·
+                        Prazo: {num(r, "leadDays")} dias
+                      </p>
+                    )}
                     {kind === "services" && (
                       <Progress value={num(r, "progress")} />
                     )}
                     <div className="record-values">
-                      {!["contacts", "users"].includes(kind) && (
+                      {!["stock", "contacts", "users"].includes(kind) && (
                         <span>
                           <small>
                             {kind === "purchases"

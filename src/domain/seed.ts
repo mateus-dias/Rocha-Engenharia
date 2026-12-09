@@ -235,6 +235,7 @@ export function seed(empty = false): State {
     version: 1,
     revision: 2,
     budgets: [],
+    stock: [],
     quotations: empty
       ? []
       : [

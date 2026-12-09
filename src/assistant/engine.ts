@@ -1,3 +1,4 @@
+import { procurement, procurementIntent, procurementText } from "./procurement";
 import { insights } from "./insights";
 import { z } from "zod";
 import {
@@ -22,6 +23,7 @@ export const actionSchema = z
   .object({
     operation: z.enum(["save", "delete"]),
     kind: z.enum([
+      "stock",
       "works",
       "services",
       "measurements",
@@ -49,6 +51,8 @@ export interface Answer {
   links?: { label: string; to: string }[];
 }
 const modules: [string, Kind][] = [
+  ["estoque", "stock"],
+  ["almoxarifado", "stock"],
   ["fornecedor", "contacts"],
   ["cliente", "contacts"],
   ["cotacao", "quotations"],
@@ -86,6 +90,9 @@ const aliases: Record<string, string> = {
   pago: "settled",
   recebido: "settled",
   quantidade: "quantity",
+  saldo: "quantity",
+  reserva: "reserved",
+  prazoentrega: "leadDays",
   unidade: "unit",
   precounitario: "unitPrice",
   frete: "freight",
@@ -209,6 +216,18 @@ export function localAnswer(
   const scoped = workId
     ? view.works.filter((w) => w.id === workId)
     : view.works;
+  if (!previous && procurementIntent(message))
+    return {
+      source: "Planejamento calculado",
+      text: procurementText(
+        state,
+        user,
+        Number(message.match(/\b(10|15|20|30)\b/)?.[1] || 15),
+        today(),
+        workId,
+      ),
+      links: [{ label: "Ver cronograma", to: "/cronograma" }],
+    };
   if (/^(ajuda|oi|ola|bom dia|boa tarde|boa noite)$/.test(t))
     return {
       source: "Motor próprio",
@@ -361,10 +380,16 @@ export function localAnswer(
   };
 }
 export function modelContext(state: State, user: Row) {
-  const v = accessibleState(state, user);
+  const v = accessibleState(state, user),
+    purchasePlan = procurement(state, user);
   return {
     date: today(),
     alerts: insights(state, user),
+    procurement: {
+      ...purchasePlan,
+      totalServices: purchasePlan.items.length,
+      items: purchasePlan.items.slice(0, 20),
+    },
     workMetrics: v.works.slice(0, 40).map((w) => ({
       id: w.id,
       name: w.name,
@@ -384,6 +409,7 @@ export function modelContext(state: State, user: Row) {
     ),
     records: Object.fromEntries(
       [
+        "stock",
         "works",
         "services",
         "entries",

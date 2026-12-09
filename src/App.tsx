@@ -70,6 +70,7 @@ const nav = [
   ["/medicoes", "Medições", Ruler],
   ["/financeiro", "Financeiro", Wallet],
   ["/compras", "Compras", ShoppingCart],
+  ["/almoxarifado", "Almoxarifado", Layers3],
   ["/relatorios", "Relatórios", FileText],
   ["/usuarios", "Usuários e permissões", Users],
   ["/configuracoes", "Configurações", SettingsIcon],
@@ -168,6 +169,7 @@ export default function App() {
   const allowed = {
     ...state,
     works: selected,
+    stock: (state.stock || []).filter((r) => ids.has(String(r.workId))),
     budgets: state.budgets.filter((r) => ids.has(String(r.workId))),
     diaries: state.diaries.filter((r) => ids.has(String(r.workId))),
     quotations: user.role === "Cliente" ? [] : state.quotations,
@@ -415,6 +417,10 @@ export default function App() {
           >
             <Suspense fallback={<p>Carregando módulo…</p>}>
               <Routes>
+                <Route
+                  path="/almoxarifado"
+                  element={<Records kind="stock" />}
+                />
                 <Route path="/" element={<Assistant />} />
                 <Route path="/visao-geral" element={<Dashboard />} />
                 <Route path="/orcamentos" element={<Budgets />} />

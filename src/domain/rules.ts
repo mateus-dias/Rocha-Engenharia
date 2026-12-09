@@ -133,6 +133,9 @@ export const permissionKeys = [
   "works.create",
   "works.edit",
   "works.delete",
+  "stock.create",
+  "stock.edit",
+  "stock.delete",
   "services.create",
   "services.edit",
   "services.delete",
@@ -244,6 +247,32 @@ export function validate(kind: string, r: Row, state: State) {
     (num(r, "progress") < 0 || num(r, "progress") > 100)
   )
     throw Error("O andamento deve estar entre 0 e 100%.");
+  if (kind === "stock") {
+    if (
+      (state.stock || []).some(
+        (x) =>
+          x.id !== r.id &&
+          x.workId === r.workId &&
+          x.name.trim().toLowerCase() === r.name.trim().toLowerCase() &&
+          String(x.unit).trim().toLowerCase() ===
+            String(r.unit).trim().toLowerCase(),
+      )
+    )
+      throw Error(
+        "Este material/unidade já possui saldo nesta obra. Atualize o registro existente.",
+      );
+    if (!state.works.some((w) => w.id === r.workId))
+      throw Error("Selecione a obra do almoxarifado.");
+    for (const key of ["quantity", "reserved", "leadDays"])
+      if (
+        r[key] !== undefined &&
+        (!Number.isFinite(Number(r[key])) || Number(r[key]) < 0)
+      )
+        throw Error("Saldo, reserva e prazo devem ser positivos.");
+    if (num(r, "reserved") > num(r, "quantity"))
+      throw Error("A reserva não pode superar o saldo físico.");
+    if (!r.unit) throw Error("Informe a unidade do material.");
+  }
   if (kind === "quotations") {
     if (
       !state.contacts.some(

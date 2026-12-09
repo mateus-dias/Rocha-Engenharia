@@ -24,6 +24,7 @@ export const repository: Repository = {
       diaries: stored.diaries || [],
       quotations: stored.quotations || [],
     };
+    next.stock ||= [];
     if (next.revision !== 2) {
       next.users = next.users.map((u) => ({
         ...u,

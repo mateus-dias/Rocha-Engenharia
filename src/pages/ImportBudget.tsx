@@ -48,9 +48,8 @@ export default function ImportBudget({
       setPreview(p);
       setName(p.name);
       setMonths(p.months);
-      let binary = "";
-      for (const b of new Uint8Array(bytes)) binary += String.fromCharCode(b);
-      setOriginal(btoa(binary));
+      // Keep parsed provenance, not a multi-megabyte formatted workbook inside transactional JSON.
+      setOriginal("");
     } catch (e) {
       setBook(null);
       setPreview(null);

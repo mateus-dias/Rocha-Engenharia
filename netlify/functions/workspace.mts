@@ -63,6 +63,9 @@ export default async (request: Request) => {
       )
         throw Error("Registro fora do seu acesso.");
       if (kind === "users") {
+        delete row.pushSubscriptions;
+        if (original?.pushSubscriptions)
+          row.pushSubscriptions = original.pushSubscriptions;
         if (user.role !== "Administrador")
           throw Error("Somente o administrador gerencia acessos.");
         if (body.operation === "delete")
@@ -138,7 +141,11 @@ export default async (request: Request) => {
     return Response.json(
       { error: message },
       {
-        status: message.startsWith("AUTH:") ? 401 : 400,
+        status: message.startsWith("AUTH:")
+          ? 401
+          : message.includes("Os dados mudaram")
+            ? 409
+            : 400,
         headers: { "Cache-Control": "no-store" },
       },
     );

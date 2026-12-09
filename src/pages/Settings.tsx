@@ -1,3 +1,4 @@
+import Notifications from "../components/Notifications";
 import { useApp } from "../app-context";
 import { seed } from "../domain/seed";
 import { parseBackup } from "../repositories/local";
@@ -37,6 +38,7 @@ export default function Settings() {
           <p>Cuide dos dados, dos acessos e das opções de uso.</p>
         </div>
       </div>
+      <Notifications />
       <div className="chart-grid">
         <section className="panel">
           <h3>Cópia dos dados</h3>

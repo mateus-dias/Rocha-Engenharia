@@ -26,7 +26,7 @@ export async function authenticate(request: Request) {
     .eq("id", "main")
     .single();
   if (loadError) throw Error("Banco ainda não inicializado.");
-  const state = data.data as State,
+  const state = { ...data.data, stock: data.data.stock || [] } as State,
     user = state.users.find(
       (u: Row) => u.id === auth.id && u.status === "Ativo",
     );

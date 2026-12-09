@@ -1,10 +1,13 @@
+import Notifications from "../components/Notifications";
+import { procurementText } from "../assistant/procurement";
 import { useState } from "react";
 import { useApp } from "../app-context";
 import { num, date, today, day } from "../domain/models";
 import { planned, serviceStatus } from "../domain/rules";
 import { Badge, Progress, Empty } from "../components/ui-elements";
 export default function Schedule() {
-  const { allowed: state, can, open } = useApp(),
+  const { allowed: state, user, can, open } = useApp(),
+    [horizon, setHorizon] = useState(15),
     [view, setView] = useState("Gantt"),
     [scale, setScale] = useState("Todo o período"),
     [offset, setOffset] = useState(0);
@@ -36,6 +39,46 @@ export default function Schedule() {
           </button>
         )}
       </div>
+      <section className="panel">
+        <h2>Compras antecipadas</h2>
+        <label>
+          Antecedência{" "}
+          <select
+            value={horizon}
+            onChange={(e) => setHorizon(Number(e.target.value))}
+          >
+            <option value={10}>10 dias</option>
+            <option value={15}>15 dias</option>
+            <option value={20}>20 dias</option>
+            <option value={30}>30 dias</option>
+          </select>
+        </label>
+        <p style={{ whiteSpace: "pre-wrap" }}>
+          {procurementText(state, user, horizon)}
+        </p>
+      </section>
+      <Notifications />
+      <section className="panel">
+        <h2>Histórico do agente</h2>
+        {state.history
+          .filter((h) => h.agentReport)
+          .slice(-30)
+          .reverse()
+          .map((h) => (
+            <details key={h.id}>
+              <summary>
+                {h.date} - {h.name}
+              </summary>
+              <p style={{ whiteSpace: "pre-wrap" }}>{h.notes}</p>
+            </details>
+          ))}
+        {!state.history.some((h) => h.agentReport) && (
+          <p>
+            A primeira análise automática será registrada na próxima execução
+            diária.
+          </p>
+        )}
+      </section>
       <div className="toolbar">
         <div className="segmented">
           {["Gantt", "Simplificado"].map((v) => (

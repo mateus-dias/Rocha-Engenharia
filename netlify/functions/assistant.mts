@@ -1,3 +1,4 @@
+import { procurementIntent } from "../../src/assistant/procurement";
 import { routeAgent } from "../../src/assistant/routing";
 import { queryRecords } from "../../src/assistant/query";
 import { env } from "../../src/cloud/env";
@@ -40,6 +41,11 @@ export default async (req: Request) => {
         headers: { "Cache-Control": "no-store" },
       });
     }
+    if (!previous && procurementIntent(body.message))
+      return Response.json(
+        localAnswer(body.message, state, user, undefined, body.workId),
+        { headers: { "Cache-Control": "no-store" } },
+      );
     const history = Array.isArray(body.history)
       ? body.history
           .slice(-4)

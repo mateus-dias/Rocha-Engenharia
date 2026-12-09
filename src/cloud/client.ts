@@ -10,9 +10,14 @@ export const demoMode =
 export let supabase: SupabaseClient | null = null;
 export let cloudUserId = "";
 let revision = 0;
+let snapshot: State | undefined;
+let queue = Promise.resolve();
 export function setCloudUser(id: string) {
+  if (cloudUserId !== id) {
+    revision = 0;
+    snapshot = undefined;
+  }
   cloudUserId = id;
-  revision = 0;
 }
 export async function configureCloud() {
   const r = await fetch("/.netlify/functions/config", { cache: "no-store" });
@@ -32,7 +37,18 @@ export async function configureCloud() {
   });
   return supabase;
 }
-export async function api(body: Record<string, unknown>) {
+export function api(body: Record<string, unknown>) {
+  const task = queue.then(() => requestWorkspace(body));
+  queue = task.then(
+    () => {},
+    () => {},
+  );
+  return task;
+}
+async function requestWorkspace(
+  body: Record<string, unknown>,
+  retry = true,
+): Promise<{ state: State; revision: number }> {
   if (!supabase) throw Error("Banco não configurado.");
   const {
     data: { session },
@@ -52,8 +68,30 @@ export async function api(body: Record<string, unknown>) {
     body: payload,
   });
   const data = await r.json();
-  if (!r.ok) throw Error(data.error || "Não foi possível concluir a operação.");
-  if (data.revision !== undefined) revision = data.revision;
+  if (!r.ok) {
+    if (
+      r.status === 409 &&
+      retry &&
+      body.operation === "save" &&
+      body.kind !== "users"
+    ) {
+      const kind = body.kind as Kind,
+        row = body.row as Row;
+      const baseline = snapshot?.[kind]?.find((x) => x.id === row.id);
+      const fresh = await requestWorkspace({ operation: "load" }, false);
+      const current = fresh.state[kind].find((x) => x.id === row.id);
+      // Rebase only a new unique record or an unchanged existing record.
+      if (
+        (baseline && JSON.stringify(baseline) === JSON.stringify(current)) ||
+        (!baseline && !current)
+      )
+        return requestWorkspace(body, false);
+    }
+    throw Error(data.error || "Não foi possível concluir a operação.");
+  }
+  if (data.revision !== undefined)
+    revision = Math.max(revision, Number(data.revision));
+  snapshot = data.state;
   return data;
 }
 export const cloudRepository = {

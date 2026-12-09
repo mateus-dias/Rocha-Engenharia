@@ -12,7 +12,7 @@ export function accessibleState(state: State, user: Row): State {
   const ids = new Set(next.works.map((w) => w.id));
   for (const k of kinds) {
     if (["works", "users", "contacts", "quotations"].includes(k)) continue;
-    next[k] = next[k].filter((r) => ids.has(String(r.workId)));
+    next[k] = (next[k] || []).filter((r) => ids.has(String(r.workId)));
   }
   next.history = next.history.filter((r) => ids.has(String(r.workId)));
   if (user.role === "Cliente") {
@@ -21,6 +21,8 @@ export function accessibleState(state: State, user: Row): State {
   }
   if (user.role !== "Administrador")
     next.users = next.users.filter((u) => u.id === user.id);
-  next.users = next.users.map(({ password: _password, ...u }) => u as Row);
+  next.users = next.users.map(
+    ({ password: _password, pushSubscriptions: _push, ...u }) => u as Row,
+  );
   return next;
 }

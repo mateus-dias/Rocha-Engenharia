@@ -1,3 +1,4 @@
+import JSZip from "jszip";
 import ExcelJS from "exceljs";
 export type Primitive = string | number | boolean | null;
 export interface SourceCell {
@@ -65,7 +66,7 @@ const blankMapping = (): ColumnMapping => ({
   stage: -1,
 });
 const headerType = (v: Primitive) => {
-  const x = normalize(v);
+  const x = normalize(v).replace(/r$/, "");
   if (
     [
       "descricao",
@@ -161,7 +162,13 @@ export function identifySheet(
   }
   let role: SourceSheet["role"] = "Outros";
   const n = normalize(name);
-  if (/cronograma|planejamento/.test(n)) role = "Cronograma";
+  if (
+    /cronograma|planejamento/.test(n) ||
+    rows
+      .slice(0, 5)
+      .some((r) => r.some((c) => /cronogramafisico/.test(normalize(c.value))))
+  )
+    role = "Cronograma";
   else if (/memoria/.test(n)) role = "Memória";
   else if (
     best.mapping.description >= 0 &&
@@ -289,21 +296,65 @@ export async function readWorkbook(
     return book;
   }
   inspectZip(bytes);
+  // Remove empty/zero-only XML rows before ExcelJS allocates a million row objects.
+  // Original bytes/fingerprint are unchanged. String cells and all formulas are retained.
+  const zip = await JSZip.loadAsync(bytes);
+  let trimmed = 0;
+  for (const entry of Object.values(zip.files)) {
+    if (!/^xl\/worksheets\/sheet\d+\.xml$/.test(entry.name)) continue;
+    const xml = await entry.async("string");
+    let changed = false;
+    const clean = xml.replace(/<row\b[^>]*>[\s\S]*?<\/row>/g, (row) => {
+      if (/<f\b|<is\b|\bt=["'](?:s|str|inlineStr)["']/.test(row)) return row;
+      const values = [...row.matchAll(/<v(?:\s[^>]*)?>([^<]*)<\/v>/g)].map(
+        (m) => m[1],
+      );
+      if (values.every((v) => v.trim() === "" || Number(v) === 0)) {
+        trimmed++;
+        changed = true;
+        return "";
+      }
+      return row;
+    });
+    if (changed) zip.file(entry.name, clean);
+  }
+  if (trimmed)
+    book.warnings.push(
+      "Linhas vazias ou preenchidas somente com zeros foram ignoradas; os dados úteis e as fórmulas foram preservados.",
+    );
   const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(bytes);
+  await workbook.xlsx.load(
+    trimmed ? await zip.generateAsync({ type: "arraybuffer" }) : bytes,
+  );
   if (workbook.worksheets.length > 30)
     throw Error("Selecione um arquivo com até 30 abas.");
   let cells = 0;
   for (const sheet of workbook.worksheets) {
-    if (sheet.rowCount > 20000 || sheet.columnCount > 150)
+    // Excel often retains formatting down to row 1,048,576. Only data defines bounds.
+    let lastRow = 0,
+      lastCol = 0;
+    sheet.eachRow((row, ri) =>
+      row.eachCell((cell, ci) => {
+        if (cell.isMerged && cell.master.address !== cell.address) return;
+        const v = scalar(cell.value);
+        if (
+          (v !== null && v !== 0 && String(v).trim() !== "") ||
+          cell.formula
+        ) {
+          lastRow = Math.max(lastRow, ri);
+          lastCol = Math.max(lastCol, ci);
+        }
+      }),
+    );
+    if (lastRow > 20000 || lastCol > 150)
       throw Error(
-        `A aba ${sheet.name} excede os limites de 20 mil linhas e 150 colunas.`,
+        `A aba ${sheet.name} contém dados além de 20 mil linhas ou 150 colunas.`,
       );
     const rows: SourceCell[][] = [];
-    for (let ri = 1; ri <= sheet.rowCount; ri++) {
+    for (let ri = 1; ri <= lastRow; ri++) {
       const row = sheet.getRow(ri),
         items: SourceCell[] = [];
-      for (let ci = 1; ci <= Math.min(sheet.columnCount, 150); ci++) {
+      for (let ci = 1; ci <= lastCol; ci++) {
         const cell = row.getCell(ci);
         if (cell.isMerged && cell.master.address !== cell.address) {
           items.push({ value: null });

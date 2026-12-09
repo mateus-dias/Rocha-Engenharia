@@ -172,7 +172,7 @@ describe("API de operações", () => {
         row: state.works[0],
       }),
     );
-    expect(r.status).toBe(400);
+    expect(r.status).toBe(409);
     expect((await r.json()).error).toContain("Atualize");
   });
 });

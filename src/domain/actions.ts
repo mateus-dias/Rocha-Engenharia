@@ -208,6 +208,7 @@ export function deleteRecord(
     next.entries = next.entries.filter((e) => e.purchaseId !== row.id);
   if (kind === "works") {
     for (const k of [
+      "stock",
       "services",
       "measurements",
       "entries",

@@ -1,4 +1,5 @@
 export type Kind =
+  | "stock"
   | "works"
   | "services"
   | "measurements"
@@ -18,6 +19,7 @@ export interface Row {
 export interface State {
   version: 1;
   revision?: 2;
+  stock: Row[];
   budgets: Row[];
   diaries: Row[];
   quotations: Row[];
@@ -32,6 +34,7 @@ export interface State {
   history: Row[];
 }
 export const kinds: Kind[] = [
+  "stock",
   "works",
   "services",
   "measurements",
