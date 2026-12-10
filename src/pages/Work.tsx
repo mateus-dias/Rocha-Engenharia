@@ -24,6 +24,7 @@ export default function Work() {
   const scoped = {
     ...ctx.allowed,
     works: [w],
+    stock: (ctx.allowed.stock || []).filter((r) => r.workId === id),
     budgets: ctx.allowed.budgets.filter((r) => r.workId === id),
     diaries: ctx.allowed.diaries.filter((r) => r.workId === id),
     services: ctx.allowed.services.filter((s) => s.workId === id),
@@ -63,7 +64,15 @@ export default function Work() {
             {w.address} • {w.owner}
           </p>
         </div>
-        <Badge>{workStatus(w, ctx.allowed)}</Badge>
+        <div>
+          <Link
+            className="button primary"
+            to={"/importar?workId=" + encodeURIComponent(id!)}
+          >
+            Importar orçamento e cronograma nesta obra
+          </Link>
+          <Badge>{workStatus(w, ctx.allowed)}</Badge>
+        </div>
       </div>
       <div className="module-tabs">
         {[
@@ -148,7 +157,7 @@ export default function Work() {
       ) : tab === "Diário" ? (
         <Diary />
       ) : tab === "Orçamentos" ? (
-        <Budgets />
+        <Budgets embedded />
       ) : tab === "Relatórios" ? (
         <Reports />
       ) : (

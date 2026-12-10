@@ -6,9 +6,10 @@ import { Badge, Metric, Empty } from "../components/ui-elements";
 import Reports from "./Reports";
 import { saveBlob } from "../exports/files";
 import { type SourceBook } from "../imports/workbook";
-export default function Budgets() {
+export default function Budgets({ embedded = false }: { embedded?: boolean }) {
   const ctx = useApp(),
-    { id } = useParams(),
+    params = useParams(),
+    id = embedded ? undefined : params.id,
     [query, setQuery] = useState(""),
     [tab, setTab] = useState("Serviços"),
     [sheet, setSheet] = useState("");
@@ -30,7 +31,13 @@ export default function Budgets() {
             <p>Leve os serviços da planilha para o acompanhamento da obra.</p>
           </div>
           {ctx.can("budgets.create") && (
-            <Link className="button-link primary" to="/importar">
+            <Link
+              className="button-link primary"
+              to={
+                "/importar" +
+                (ctx.workId ? "?workId=" + encodeURIComponent(ctx.workId) : "")
+              }
+            >
               Importar Excel
             </Link>
           )}

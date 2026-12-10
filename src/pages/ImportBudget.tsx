@@ -34,7 +34,9 @@ export default function ImportBudget({
     [client, setClient] = useState(""),
     [start, setStart] = useState(today()),
     [months, setMonths] = useState(2),
-    [dest, setDest] = useState(workId || "new"),
+    [dest, setDest] = useState(
+      new URLSearchParams(location.search).get("workId") || workId || "new",
+    ),
     [updateContract, setUpdateContract] = useState(false);
   async function load(file: File) {
     setBusy(true);
@@ -371,7 +373,7 @@ export default function ImportBudget({
                 />
               </label>
               <label>
-                Prazo em meses de 30 dias
+                Prazo em meses do calendário
                 <input
                   type="number"
                   min={1}

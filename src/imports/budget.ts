@@ -545,11 +545,16 @@ export function importBudget(
       plan: points
         .filter(
           (p) =>
+            p.split(":")[0] >=
+              addMonths(
+                options.start,
+                Math.round((options.months * first) / parts.length),
+              ) &&
             p.split(":")[0] <=
-            addMonths(
-              options.start,
-              Math.round((options.months * (last + 1)) / parts.length),
-            ),
+              addMonths(
+                options.start,
+                Math.round((options.months * (last + 1)) / parts.length),
+              ),
         )
         .join(";"),
       owner: user.name,

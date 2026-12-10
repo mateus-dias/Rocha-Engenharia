@@ -3,6 +3,8 @@ import ExcelJS from "exceljs";
 import { readFileSync } from "node:fs";
 import { readWorkbook } from "./workbook";
 import { previewBudget, importBudget } from "./budget";
+import { parseBackup } from "../repositories/backup";
+import { validate } from "../domain/rules";
 import { seed } from "../domain/seed";
 it("ignora cauda de zeros e formatação, reconhece preço com BDI e cronograma de nomes genéricos", async () => {
   const w = new ExcelJS.Workbook(),
@@ -52,6 +54,25 @@ it("ignora cauda de zeros e formatação, reconhece preço com BDI e cronograma 
     u,
   );
   expect(next.services.at(-1)?.start).toBe("2027-01-01");
+  expect(() => validate("services", next.services.at(-1)!, next)).not.toThrow();
+  expect(() => parseBackup(JSON.stringify(next))).not.toThrow();
+  preview.lines[0].plan = [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0];
+  const late = importBudget(
+    state,
+    book,
+    preview,
+    {
+      name: "Etapa tardia",
+      client: "Teste",
+      start: "2026-12-10",
+      months: 12,
+      createWork: false,
+      workId: state.works[0].id,
+    },
+    u,
+  );
+  expect(late.services.at(-1)?.start).toBe("2027-05-10");
+  expect(() => parseBackup(JSON.stringify(late))).not.toThrow();
 });
 it.skipIf(!process.env.TEST_ITABERAI)(
   "valida arquivo original privado sem incorporá-lo ao repositório",
@@ -82,6 +103,7 @@ it.skipIf(!process.env.TEST_ITABERAI)(
       },
       u,
     );
+    expect(() => parseBackup(JSON.stringify(next))).not.toThrow();
     expect(new TextEncoder().encode(JSON.stringify(next)).length).toBeLessThan(
       4_000_000,
     );
