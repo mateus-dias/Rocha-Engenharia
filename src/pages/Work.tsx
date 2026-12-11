@@ -66,7 +66,7 @@ export default function Work() {
         </div>
         <div>
           <Link
-            className="button primary"
+            className="button-link primary"
             to={"/importar?workId=" + encodeURIComponent(id!)}
           >
             Importar orçamento e cronograma nesta obra

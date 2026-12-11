@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import Notifications from "../components/Notifications";
 import { procurementText } from "../assistant/procurement";
 import { useState } from "react";
@@ -6,7 +7,7 @@ import { num, date, today, day } from "../domain/models";
 import { planned, serviceStatus } from "../domain/rules";
 import { Badge, Progress, Empty } from "../components/ui-elements";
 export default function Schedule() {
-  const { allowed: state, user, can, open } = useApp(),
+  const { allowed: state, user, can, open, workId } = useApp(),
     [horizon, setHorizon] = useState(15),
     [view, setView] = useState("Gantt"),
     [scale, setScale] = useState("Todo o período"),
@@ -33,6 +34,15 @@ export default function Schedule() {
           <h1>Cronograma das obras</h1>
           <p>Identifique desvios e acompanhe a execução de cada serviço.</p>
         </div>
+        <Link
+          className="button-link"
+          to={
+            "/importar?type=schedule" +
+            (workId ? "&workId=" + encodeURIComponent(workId) : "")
+          }
+        >
+          Importar cronograma
+        </Link>
         {can("services.create") && (
           <button className="primary" onClick={() => open("services")}>
             + Novo serviço
@@ -41,6 +51,10 @@ export default function Schedule() {
       </div>
       <section className="panel">
         <h2>Compras antecipadas</h2>
+        <p className="muted">
+          Este quadro mostra apenas o horizonte escolhido. Para visualizar todas
+          as etapas, use o cronograma Gantt ou Simplificado mais abaixo.
+        </p>
         <label>
           Antecedência{" "}
           <select

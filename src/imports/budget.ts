@@ -66,7 +66,7 @@ function detectTotal(
   }
   return null;
 }
-const schedule = (book: SourceBook) => {
+export const schedule = (book: SourceBook) => {
   const result = new Map<string, number[]>();
   for (const sheet of book.sheets.filter((s) => s.role === "Cronograma")) {
     const header = sheet.rows.findIndex(
@@ -382,7 +382,7 @@ export function allocateCents(total: number, weights: number[]): number[] {
     });
   return parts.sort((a, b) => a.i - b.i).map((p) => p.n);
 }
-const addMonths = (date: string, count: number) => {
+export const addMonths = (date: string, count: number) => {
   const d = new Date(date + "T12:00:00Z"),
     originalDay = d.getUTCDate();
   d.setUTCDate(1);

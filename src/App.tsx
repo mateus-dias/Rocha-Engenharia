@@ -126,7 +126,19 @@ export default function App() {
   const user = state.users.find((u) => u.id === userId && u.status === "Ativo");
   async function replace(next: State) {
     await storage.save(next);
-    setState(next);
+    const persisted = await storage.load();
+    setState(persisted);
+    for (const kind of ["budgets", "services"] as const) {
+      const added = next[kind].filter(
+        (r) => !state![kind].some((old) => old.id === r.id),
+      );
+      if (
+        added.some((r) => !persisted[kind].some((saved) => saved.id === r.id))
+      )
+        throw Error(
+          "A confirmação de gravação não foi encontrada. Atualize a página e confira a obra antes de repetir a importação.",
+        );
+    }
   }
   function login(id: string) {
     localStorage.setItem("rocha-session", id);

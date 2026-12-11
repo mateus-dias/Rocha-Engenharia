@@ -65,7 +65,17 @@ export default function Budgets({ embedded = false }: { embedded?: boolean }) {
                 <b>{money(num(b, "amount"))}</b>
               </Link>
             ))}
-          {!ctx.allowed.budgets.length && <Empty />}
+          {!ctx.allowed.budgets.length && (
+            <>
+              <Empty />
+              <p>
+                Nenhum orçamento gravado neste filtro. Selecionar um arquivo
+                abre apenas a prévia: conclua em “Importar serviços e concluir”
+                e aguarde a confirmação de gravação. Um serviço chamado
+                CRONOGRAMA não é um orçamento importado.
+              </p>
+            </>
+          )}
         </section>
       </>
     );
