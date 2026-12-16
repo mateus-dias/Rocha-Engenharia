@@ -19,7 +19,25 @@ export default function Matrix({ rows }: { rows: Row[] }) {
     [original, toggle] = useState(false),
     [expanded, set] = useState<string[]>([]);
   if (!rows.length) return <p>Nenhum serviço neste filtro.</p>;
-  const timeline = allowed.services.filter((s) => s.start && s.end);
+  const review = allowed.services.filter(
+    (s) =>
+      !s.budgetId &&
+      s.name.trim().toUpperCase() === "CRONOGRAMA" &&
+      !num(s, "progress") &&
+      num(s, "amount") > 0 &&
+      allowed.budgets.some(
+        (b) =>
+          b.workId === s.workId &&
+          num(b, "amount") === num(s, "amount") &&
+          sum(allowed.services.filter((x) => x.budgetId === b.id)) ===
+            num(s, "amount"),
+      ) &&
+      !allowed.measurements.some((m) => m.serviceId === s.id),
+  );
+  rows = rows.filter((s) => !review.includes(s));
+  const timeline = allowed.services
+    .filter((s) => !review.includes(s))
+    .filter((s) => s.start && s.end);
   if (!timeline.length) return <p>Informe datas nos serviços.</p>;
   const first = timeline.map((r) => String(r.start)).sort()[0],
     last = timeline
@@ -114,7 +132,7 @@ export default function Matrix({ rows }: { rows: Row[] }) {
     const src =
       allowed.budgets.length === 1 &&
       dates.length === 12 &&
-      rows.length === allowed.services.length &&
+      rows.length === allowed.services.length - review.length &&
       original &&
       !(level === 2)
         ? source.get(items[0].budgetId + ":" + label.split(" ")[0])
@@ -182,6 +200,20 @@ export default function Matrix({ rows }: { rows: Row[] }) {
   }
   return (
     <section className="panel">
+      {review.map((s) => (
+        <details key={s.id}>
+          <summary style={{ color: "#985008" }}>
+            Revisar: {s.name} · {money(num(s, "amount"))} fora do total mensal
+          </summary>
+          <p>
+            Este serviço avulso repete o valor integral do orçamento. O cadastro
+            está preservado e ainda pode afetar outros indicadores.
+          </p>
+          {can("services.edit") && (
+            <button onClick={() => open("services", s)}>Revisar serviço</button>
+          )}
+        </details>
+      ))}
       <style>
         {
           ".ro-matrix{max-height:59vh;overflow:auto}.ro-matrix table{width:max-content;min-width:100%;border-collapse:separate;border-spacing:0}.ro-matrix :is(td,th){padding:9px;text-align:right;white-space:nowrap;background:white}.ro-matrix .lvl0 td{background:#e8edf4;font-weight:700}.ro-matrix .lvl1 td{background:#f6f8fb}.ro-matrix :is(td,th):first-child{position:sticky;left:0;max-width:min(330px,44vw);white-space:normal;text-align:left;z-index:1;overflow-wrap:anywhere}.ro-matrix th{position:sticky;top:0;z-index:2}.ro-matrix th:first-child{z-index:3}.ro-matrix button{white-space:normal;text-align:left;padding:5px;font-size:12px;height:auto}"
@@ -194,7 +226,7 @@ export default function Matrix({ rows }: { rows: Row[] }) {
       {source.size > 0 &&
         allowed.budgets.length === 1 &&
         dates.length === 12 &&
-        rows.length === allowed.services.length && (
+        rows.length === allowed.services.length - review.length && (
           <label className="check-inline">
             <input
               type="checkbox"
