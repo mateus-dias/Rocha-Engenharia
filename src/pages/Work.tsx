@@ -1,9 +1,10 @@
-import { useParams, Link } from "react-router-dom";
-import { useState } from "react";
+import { useParams, Link, useSearchParams } from "react-router-dom";
+
 import { useApp, AppContext } from "../app-context";
 import { stats, workStatus } from "../domain/rules";
 import { money, date, type Kind } from "../domain/models";
 import { Badge, Metric, Progress } from "../components/ui-elements";
+import Suppliers from "./Suppliers";
 import Records from "./Records";
 import Schedule from "./work-schedule";
 import Reports from "./Reports";
@@ -12,7 +13,9 @@ import Budgets from "./Budgets";
 export default function Work() {
   const ctx = useApp(),
     { id } = useParams(),
-    [tab, setTab] = useState("Resumo");
+    [params, change] = useSearchParams(),
+    tab = params.get("tab") || "Resumo",
+    setTab = (tab: string) => change({ tab });
   const w = ctx.allowed.works.find((w) => w.id === id);
   if (!w)
     return (
@@ -24,6 +27,9 @@ export default function Work() {
   const scoped = {
     ...ctx.allowed,
     works: [w],
+    quotations: ctx.allowed.quotations.filter(
+      (q) => !q.workId || q.workId === id,
+    ),
     stock: (ctx.allowed.stock || []).filter((r) => r.workId === id),
     budgets: ctx.allowed.budgets.filter((r) => r.workId === id),
     diaries: ctx.allowed.diaries.filter((r) => r.workId === id),
@@ -39,6 +45,9 @@ export default function Work() {
     Serviços: "services",
     Medições: "measurements",
     Financeiro: "entries",
+    Almoxarifado: "stock",
+    Faturamentos: "invoices",
+    Contatos: "contacts",
     Compras: "purchases",
   };
   return (
@@ -84,6 +93,10 @@ export default function Work() {
           "Diário",
           "Financeiro",
           "Compras",
+          "Almoxarifado",
+          "Fornecedores e preços",
+          "Faturamentos",
+          "Contatos",
           "Relatórios",
           "Histórico",
         ].map((t) => (
@@ -92,7 +105,13 @@ export default function Work() {
             onClick={() => setTab(t)}
             key={t}
           >
-            {t}
+            {(
+              {
+                Serviços: "Serviços e etapas",
+                Orçamentos: "Orçamentos Excel",
+                Diário: "Diário de obras",
+              } as Record<string, string>
+            )[t] || t}
           </button>
         ))}
       </div>
@@ -151,7 +170,9 @@ export default function Work() {
           )}
         </>
       ) : types[tab] ? (
-        <Records kind={types[tab]} embedded />
+        <Records key={tab} kind={types[tab]} embedded />
+      ) : tab === "Fornecedores e preços" ? (
+        <Suppliers embedded />
       ) : tab === "Cronograma" ? (
         <Schedule />
       ) : tab === "Diário" ? (
@@ -159,7 +180,13 @@ export default function Work() {
       ) : tab === "Orçamentos" ? (
         <Budgets embedded />
       ) : tab === "Relatórios" ? (
-        <Reports />
+        <Reports
+          initialReport={
+            params.get("tipo") === "fornecedores"
+              ? "Comparativo de fornecedores"
+              : undefined
+          }
+        />
       ) : (
         <section className="panel">
           <h3>Histórico de alterações</h3>

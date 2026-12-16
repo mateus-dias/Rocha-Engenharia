@@ -4,7 +4,9 @@ import { useApp } from "../app-context";
 import { supplierOffers } from "../domain/suppliers";
 import { money, date } from "../domain/models";
 import { Badge, Empty } from "../components/ui-elements";
-export default function Suppliers() {
+export default function Suppliers({
+  embedded = false,
+}: { embedded?: boolean } = {}) {
   const { allowed: state, user, can, open, remove } = useApp(),
     [query, setQuery] = useState(""),
     [quantity, setQuantity] = useState(""),
@@ -49,9 +51,21 @@ export default function Suppliers() {
         )}
       </div>
       <div className="module-tabs">
-        <Link to="/contatos">Cadastro de fornecedores</Link>
-        <Link to="/compras">Histórico de compras</Link>
-        <Link to="/relatorios?tipo=fornecedores">Exportar comparativo</Link>
+        <Link to={embedded ? "?tab=Contatos" : "/contatos"}>
+          Cadastro de fornecedores
+        </Link>
+        <Link to={embedded ? "?tab=Compras" : "/compras"}>
+          Histórico de compras
+        </Link>
+        <Link
+          to={
+            embedded
+              ? "?tab=Relatórios&tipo=fornecedores"
+              : "/relatorios?tipo=fornecedores"
+          }
+        >
+          Exportar comparativo
+        </Link>
         {can("contacts.create") && (
           <button
             onClick={() =>

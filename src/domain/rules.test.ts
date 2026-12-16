@@ -302,3 +302,13 @@ describe("Saldos e regras de obras", () => {
     expect(workStatus(s.works[3], s)).toBe("Concluída");
   });
 });
+
+it("libera medição aprovada sem alterar o caixa e impede liberação de rascunho", () => {
+  const state = seed();
+  const m = state.measurements.find(x => x.status === "Aprovada")!;
+  const released = { ...m, release: "Liberado" };
+  expect(() => validate("measurements", { ...released, status: "Rascunho" }, state)).toThrow(/aprove/);
+  const next = saveRecord(state, "measurements", released, admin());
+  expect(next.entries).toEqual(state.entries);
+  expect(parseBackup(JSON.stringify(next)).measurements.find(x => x.id === m.id)?.release).toBe("Liberado");
+});

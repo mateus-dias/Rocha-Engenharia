@@ -58,19 +58,11 @@ const Dashboard = lazy(() => import("./pages/Dashboard")),
   ImportBudget = lazy(() => import("./pages/ImportBudget")),
   Diary = lazy(() => import("./pages/Diary")),
   Suppliers = lazy(() => import("./pages/Suppliers"));
+import WorksHub from "./pages/WorksHub";
 const nav = [
   ["/", "Assistente", MessageSquare],
   ["/visao-geral", "Visão geral", LayoutDashboard],
   ["/obras", "Obras", Building2],
-  ["/servicos", "Serviços e etapas", Layers3],
-  ["/orcamentos", "Orçamentos Excel", FileText],
-  ["/diario", "Diário de obras", CalendarDays],
-  ["/fornecedores", "Fornecedores e preços", ShoppingCart],
-  ["/cronograma", "Cronograma", CalendarDays],
-  ["/medicoes", "Medições", Ruler],
-  ["/financeiro", "Financeiro", Wallet],
-  ["/compras", "Compras", ShoppingCart],
-  ["/almoxarifado", "Almoxarifado", Layers3],
   ["/relatorios", "Relatórios", FileText],
   ["/usuarios", "Usuários e permissões", Users],
   ["/configuracoes", "Configurações", SettingsIcon],
@@ -169,14 +161,16 @@ export default function App() {
   const eligible = state.works.filter((w) =>
     assigned.length ? assigned.includes(w.id) : user.role !== "Cliente",
   );
-  const selected = eligible.filter(
-    (w) =>
-      (location.pathname === "/" || !workId || w.id === workId) &&
-      (location.pathname === "/" || !client || w.client === client) &&
-      (location.pathname === "/" ||
-        !situation ||
-        workStatus(w, state) === situation),
-  );
+  const selected = location.pathname.startsWith("/obras/")
+    ? eligible
+    : eligible.filter(
+        (w) =>
+          (location.pathname === "/" || !workId || w.id === workId) &&
+          (location.pathname === "/" || !client || w.client === client) &&
+          (location.pathname === "/" ||
+            !situation ||
+            workStatus(w, state) === situation),
+      );
   const ids = new Set(selected.map((w) => w.id));
   const allowed = {
     ...state,
@@ -353,76 +347,77 @@ export default function App() {
               {demoMode ? "Ambiente demonstrativo" : "Banco centralizado"}
             </span>
           </header>
-          {location.pathname !== "/" && (
-            <div className="filterbar">
-              <label>
-                <Building2 size={16} />
+          {location.pathname !== "/" &&
+            !location.pathname.startsWith("/obras/") && (
+              <div className="filterbar">
+                <label>
+                  <Building2 size={16} />
+                  <select
+                    aria-label="Selecionar obra"
+                    value={workId}
+                    onChange={(e) => setWorkId(e.target.value)}
+                  >
+                    <option value="">Todas as obras</option>
+                    {eligible.map((w) => (
+                      <option value={w.id} key={w.id}>
+                        {w.name}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown size={14} />
+                </label>
                 <select
-                  aria-label="Selecionar obra"
-                  value={workId}
-                  onChange={(e) => setWorkId(e.target.value)}
+                  aria-label="Filtrar cliente"
+                  value={client}
+                  onChange={(e) => setClient(e.target.value)}
                 >
-                  <option value="">Todas as obras</option>
-                  {eligible.map((w) => (
-                    <option value={w.id} key={w.id}>
-                      {w.name}
-                    </option>
-                  ))}
+                  <option value="">Todos os clientes</option>
+                  {[...new Set(eligible.map((w) => String(w.client)))].map(
+                    (c) => (
+                      <option key={c}>{c}</option>
+                    ),
+                  )}
                 </select>
-                <ChevronDown size={14} />
-              </label>
-              <select
-                aria-label="Filtrar cliente"
-                value={client}
-                onChange={(e) => setClient(e.target.value)}
-              >
-                <option value="">Todos os clientes</option>
-                {[...new Set(eligible.map((w) => String(w.client)))].map(
-                  (c) => (
-                    <option key={c}>{c}</option>
-                  ),
+                <select
+                  aria-label="Filtrar situação das obras"
+                  value={situation}
+                  onChange={(e) => setSituation(e.target.value)}
+                >
+                  <option value="">Todas as situações</option>
+                  {[...new Set(eligible.map((w) => workStatus(w, state)))].map(
+                    (s) => (
+                      <option key={s}>{s}</option>
+                    ),
+                  )}
+                </select>
+                {demoMode && (
+                  <div className="profile-switch">
+                    <label>
+                      Testar perfil{" "}
+                      <select
+                        aria-label="Testar perfil demonstrativo"
+                        value={userId}
+                        onChange={(e) => {
+                          login(e.target.value);
+                          setWorkId("");
+                          setClient("");
+                          setSituation("");
+                          notify("Perfil demonstrativo alterado.");
+                        }}
+                      >
+                        {state.users
+                          .filter((u) => u.status === "Ativo")
+                          .map((u) => (
+                            <option value={u.id} key={u.id}>
+                              {u.role} • {u.name}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                  </div>
                 )}
-              </select>
-              <select
-                aria-label="Filtrar situação das obras"
-                value={situation}
-                onChange={(e) => setSituation(e.target.value)}
-              >
-                <option value="">Todas as situações</option>
-                {[...new Set(eligible.map((w) => workStatus(w, state)))].map(
-                  (s) => (
-                    <option key={s}>{s}</option>
-                  ),
-                )}
-              </select>
-              {demoMode && (
-                <div className="profile-switch">
-                  <label>
-                    Testar perfil{" "}
-                    <select
-                      aria-label="Testar perfil demonstrativo"
-                      value={userId}
-                      onChange={(e) => {
-                        login(e.target.value);
-                        setWorkId("");
-                        setClient("");
-                        setSituation("");
-                        notify("Perfil demonstrativo alterado.");
-                      }}
-                    >
-                      {state.users
-                        .filter((u) => u.status === "Ativo")
-                        .map((u) => (
-                          <option value={u.id} key={u.id}>
-                            {u.role} • {u.name}
-                          </option>
-                        ))}
-                    </select>
-                  </label>
-                </div>
-              )}
-            </div>
-          )}
+              </div>
+            )}
           <main
             id="main-content"
             className={location.pathname === "/" ? "chat-main" : ""}
@@ -440,7 +435,7 @@ export default function App() {
                 <Route path="/importar" element={<ImportBudget />} />
                 <Route path="/diario" element={<Diary />} />
                 <Route path="/fornecedores" element={<Suppliers />} />
-                <Route path="/obras" element={<Records kind="works" />} />
+                <Route path="/obras" element={<WorksHub />} />
                 <Route path="/obras/:id" element={<Work />} />
                 <Route path="/servicos" element={<Records kind="services" />} />
                 <Route path="/cronograma" element={<Schedule />} />

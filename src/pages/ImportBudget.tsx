@@ -41,7 +41,10 @@ export default function ImportBudget({
     [start, setStart] = useState(today()),
     [months, setMonths] = useState(2),
     [dest, setDest] = useState(
-      new URLSearchParams(location.search).get("workId") || workId || "new",
+      new URLSearchParams(location.search).get("workId") ||
+        (new URLSearchParams(location.search).has("new")
+          ? "new"
+          : workId || "new"),
     ),
     [updateContract, setUpdateContract] = useState(false);
   async function load(file: File) {
@@ -152,7 +155,9 @@ export default function ImportBudget({
             <section className="panel" role="status">
               <h2>Importação concluída e conferida no banco</h2>
               <p>{receipt}</p>
-              <Link to={"/orcamentos"}>Ver orçamentos gravados</Link>
+              <Link to={"/obras/" + workId + "?tab=Orçamentos"}>
+                Ver orçamentos gravados
+              </Link>
               <p>
                 Você pode sair e entrar novamente. A prévia não é necessária
                 para manter os registros.

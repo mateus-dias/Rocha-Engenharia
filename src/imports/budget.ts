@@ -264,17 +264,15 @@ export function previewBudget(
       ),
       referenceAmount: decimal(value(r, mapping.referenceAmount)) ?? base,
       notes,
-      plan:
-        plans.get(normalize(ownStage)) ||
-        (() => {
-          const parts = code.split(".");
-          while (parts.length) {
-            const found = plans.get("code:" + parts.join("."));
-            if (found) return found;
-            parts.pop();
-          }
-          return [];
-        })(),
+      plan: (() => {
+        const parts = code.split(".");
+        while (parts.length) {
+          const found = plans.get("code:" + parts.join("."));
+          if (found) return found;
+          parts.pop();
+        }
+        return plans.get(normalize(ownStage)) || [];
+      })(),
       sourceCells: JSON.stringify(r),
     });
   }

@@ -116,8 +116,12 @@ export default function Records({
             />
           </div>
           <div className="inline module-tabs">
-            <Link to="/faturamentos">Faturamentos</Link>
-            <Link to="/contatos">Clientes e fornecedores</Link>
+            <Link to={embedded ? "?tab=Faturamentos" : "/faturamentos"}>
+              Faturamentos
+            </Link>
+            <Link to={embedded ? "?tab=Contatos" : "/contatos"}>
+              Clientes e fornecedores
+            </Link>
             <span className="muted">
               Compras geram despesas automaticamente, sem duplicar custos.
             </span>
@@ -192,6 +196,29 @@ export default function Records({
                             String(r.stage || r.role || r.type || "REGISTRO")}
                       </small>
                       <Badge>{status(r)}</Badge>
+                      {kind === "measurements" && (
+                        <>
+                          <span
+                            style={{
+                              color:
+                                r.release === "Liberado"
+                                  ? "#007651"
+                                  : "#616978",
+                              fontWeight: 700,
+                            }}
+                          >
+                            {r.release === "Liberado"
+                              ? "✓ Liberado " + money(num(r, "amount"))
+                              : "Liberação pendente"}
+                          </span>
+                          <small>
+                            {
+                              state.services.find((s) => s.id === r.serviceId)
+                                ?.name
+                            }
+                          </small>
+                        </>
+                      )}
                     </div>
                     <h3>
                       {kind === "works" ? (
@@ -305,6 +332,24 @@ export default function Records({
                     </div>
                   </div>
                   <div className="record-actions">
+                    {kind === "measurements" && can("measurements.edit") && (
+                      <button
+                        onClick={() =>
+                          open("measurements", {
+                            ...r,
+                            status: "Aprovada",
+                            release:
+                              r.release === "Liberado"
+                                ? "Pendente"
+                                : "Liberado",
+                          })
+                        }
+                      >
+                        {r.release === "Liberado"
+                          ? "Rever liberação"
+                          : "Aprovar e liberar"}
+                      </button>
+                    )}
                     {can(kind + ".edit") && (
                       <button
                         aria-label={`Editar ${r.name}`}

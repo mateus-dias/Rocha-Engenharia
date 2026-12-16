@@ -127,6 +127,9 @@ export const fields: Record<Kind, Field[]> = {
   measurements: [
     work,
     { ...service, required: true },
+    f("release", "Liberação da nota / valor", "select", {
+      options: ["Pendente", "Liberado"],
+    }),
     f("name", "Número da medição", "text", { required: true }),
     f("date", "Data da medição", "date", { required: true }),
     f("quantity", "Quantidade medida", "number"),

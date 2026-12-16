@@ -101,6 +101,7 @@ const aliases: Record<string, string> = {
   responsavel: "owner",
   atividades: "activities",
   ocorrencias: "issues",
+  liberacao: "release",
   situacao: "status",
   status: "status",
   email: "email",

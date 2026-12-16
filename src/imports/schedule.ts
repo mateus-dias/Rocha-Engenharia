@@ -28,13 +28,13 @@ export function previewSchedule(
     changes: ScheduleChange[] = [],
     unmatched: string[] = [];
   for (const s of state.services.filter((s) => s.workId === workId)) {
-    let parts = plans.get(normalize(s.name)) || plans.get("code:" + s.code);
+    let parts = plans.get("code:" + s.code);
     let code = String(s.code || "");
     while (!parts && code.includes(".")) {
       code = code.slice(0, code.lastIndexOf("."));
       parts = plans.get("code:" + code);
     }
-    parts ||= plans.get(normalize(s.stage));
+    parts ||= plans.get(normalize(s.name)) || plans.get(normalize(s.stage));
     if (!parts) {
       unmatched.push(s.name);
       continue;

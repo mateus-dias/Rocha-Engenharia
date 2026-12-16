@@ -1,22 +1,33 @@
 import { Link } from "react-router-dom";
-import Notifications from "../components/Notifications";
-import { procurementText } from "../assistant/procurement";
+import Matrix from "./Matrix";
+import { procurement } from "../assistant/procurement";
 import { useState } from "react";
 import { useApp } from "../app-context";
-import { num, date, today, day } from "../domain/models";
+import { money, num, date, today, day } from "../domain/models";
 import { planned, serviceStatus } from "../domain/rules";
 import { Badge, Progress, Empty } from "../components/ui-elements";
 export default function Schedule() {
   const { allowed: state, user, can, open, workId } = useApp(),
-    [horizon, setHorizon] = useState(15),
-    [view, setView] = useState("Gantt"),
+    [horizon, setHorizon] = useState(
+      Number((state.works.length === 1 && state.works[0].planningDays) || 15),
+    ),
+    [view, setView] = useState("Mensal"),
+    [q, search] = useState(""),
     [scale, setScale] = useState("Todo o período"),
     [offset, setOffset] = useState(0);
-  const rows = [...state.services].sort(
-    (a, b) =>
-      String(a.workId).localeCompare(String(b.workId)) ||
-      num(a, "order") - num(b, "order"),
-  );
+  const plan = procurement(state, user, horizon);
+  const rows = [...state.services]
+    .filter((s) =>
+      [s.name, s.code, s.stage]
+        .join(" ")
+        .toLowerCase()
+        .includes(q.toLowerCase()),
+    )
+    .sort(
+      (a, b) =>
+        String(a.workId).localeCompare(String(b.workId)) ||
+        num(a, "order") - num(b, "order"),
+    );
   const range = scale === "Dia" ? 14 : scale === "Semana" ? 84 : 365;
   const min =
       scale === "Todo o período"
@@ -49,12 +60,16 @@ export default function Schedule() {
           </button>
         )}
       </div>
-      <section className="panel">
-        <h2>Compras antecipadas</h2>
-        <p className="muted">
-          Este quadro mostra apenas o horizonte escolhido. Para visualizar todas
-          as etapas, use o cronograma Gantt ou Simplificado mais abaixo.
-        </p>
+      <details className="panel">
+        <summary>
+          Compras antecipadas · {horizon} dias ·{" "}
+          {
+            plan.items.filter((i) => i.materials.some((m) => m.toBuy > 0))
+              .length
+          }{" "}
+          serviços com compras previstas ·{" "}
+          {plan.items.filter((i) => !i.materials.length).length} sem composição
+        </summary>{" "}
         <label>
           Antecedência{" "}
           <select
@@ -67,35 +82,45 @@ export default function Schedule() {
             <option value={30}>30 dias</option>
           </select>
         </label>
-        <p style={{ whiteSpace: "pre-wrap" }}>
-          {procurementText(state, user, horizon)}
+        <p>
+          Simulação deste período. Para salvar a antecedência dos avisos, use
+          Resumo → Editar obra.
         </p>
-      </section>
-      <Notifications />
-      <section className="panel">
-        <h2>Histórico do agente</h2>
-        {state.history
-          .filter((h) => h.agentReport)
-          .slice(-30)
-          .reverse()
-          .map((h) => (
-            <details key={h.id}>
+        <div style={{ maxHeight: "32vh", overflow: "auto" }}>
+          {plan.items.map((i) => (
+            <details key={i.serviceId}>
               <summary>
-                {h.date} - {h.name}
+                {i.service} ·{" "}
+                {i.materials.length
+                  ? i.materials.length + " insumos"
+                  : "Sem composição"}
               </summary>
-              <p style={{ whiteSpace: "pre-wrap" }}>{h.notes}</p>
+              {i.materials.map((m, j) => (
+                <p key={j}>
+                  {m.name}: demanda {m.demand}, estoque livre {m.stock}, a
+                  chegar {m.incoming}, necessidade estimada de compra {m.toBuy}{" "}
+                  {m.unit}. Pedir até {date(m.orderBy)}. Risco de atraso:{" "}
+                  {m.riskDays} dias.
+                </p>
+              ))}
+              {i.purchases.map((p, j) => (
+                <p key={j}>
+                  {p.name} · {p.status} · {date(p.delivery)}
+                </p>
+              ))}
             </details>
           ))}
-        {!state.history.some((h) => h.agentReport) && (
-          <p>
-            A primeira análise automática será registrada na próxima execução
-            diária.
-          </p>
-        )}
-      </section>
+        </div>
+      </details>
+      <input
+        aria-label="Buscar serviço"
+        placeholder="Buscar código, etapa ou serviço…"
+        value={q}
+        onChange={(e) => search(e.target.value)}
+      />{" "}
       <div className="toolbar">
         <div className="segmented">
-          {["Gantt", "Simplificado"].map((v) => (
+          {["Mensal", "Gantt", "Simplificado"].map((v) => (
             <button
               className={v === view ? "active" : ""}
               onClick={() => setView(v)}
@@ -105,21 +130,23 @@ export default function Schedule() {
             </button>
           ))}
         </div>
-        <label>
-          Escala{" "}
-          <select
-            value={scale}
-            onChange={(e) => {
-              setScale(e.target.value);
-              setOffset(0);
-            }}
-          >
-            {["Todo o período", "Dia", "Semana", "Mês"].map((v) => (
-              <option key={v}>{v}</option>
-            ))}
-          </select>
-        </label>
-        {scale !== "Todo o período" && (
+        {view !== "Mensal" && (
+          <label>
+            Escala{" "}
+            <select
+              value={scale}
+              onChange={(e) => {
+                setScale(e.target.value);
+                setOffset(0);
+              }}
+            >
+              {["Todo o período", "Dia", "Semana", "Mês"].map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+            </select>
+          </label>
+        )}
+        {view !== "Mensal" && scale !== "Todo o período" && (
           <>
             <button onClick={() => setOffset((n) => n - range)}>
               ← Período anterior
@@ -135,10 +162,15 @@ export default function Schedule() {
         Planejamento por pontos cadastrados ou estimativa linear. Edite os
         serviços para alterar datas, dependências e andamento.
       </p>
-      {!rows.length ? (
+      {view === "Mensal" ? (
+        <Matrix rows={rows} />
+      ) : !rows.length ? (
         <Empty />
       ) : (
-        <section className="panel">
+        <section
+          className="panel"
+          style={{ maxHeight: "60vh", overflow: "auto" }}
+        >
           {view === "Gantt" && (
             <div className="gantt-legend">
               <span>■ Prazo planejado</span>
@@ -168,6 +200,18 @@ export default function Schedule() {
                   </small>
                   <h3>{s.name}</h3>
                   <Badge>{serviceStatus(s)}</Badge>
+                  {state.measurements
+                    .filter(
+                      (m) =>
+                        m.serviceId === s.id &&
+                        m.release === "Liberado" &&
+                        m.status === "Aprovada",
+                    )
+                    .map((m) => (
+                      <p style={{ color: "#007651" }} key={m.id}>
+                        ✓ Liberado: {money(num(m, "amount"))}
+                      </p>
+                    ))}
                 </div>
                 <div>
                   <div className="progress-caption">

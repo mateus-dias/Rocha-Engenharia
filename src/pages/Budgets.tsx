@@ -9,7 +9,9 @@ import { type SourceBook } from "../imports/workbook";
 export default function Budgets({ embedded = false }: { embedded?: boolean }) {
   const ctx = useApp(),
     params = useParams(),
-    id = embedded ? undefined : params.id,
+    [chosen, choose] = useState(""),
+    id = embedded ? chosen : params.id,
+    [limit, setLimit] = useState(20),
     [query, setQuery] = useState(""),
     [tab, setTab] = useState("Serviços"),
     [sheet, setSheet] = useState("");
@@ -54,7 +56,20 @@ export default function Budgets({ embedded = false }: { embedded?: boolean }) {
               JSON.stringify(b).toLowerCase().includes(query.toLowerCase()),
             )
             .map((b) => (
-              <Link className="list-row" key={b.id} to={"/orcamentos/" + b.id}>
+              <Link
+                className="list-row"
+                key={b.id}
+                onClick={(e) => {
+                  if (embedded) {
+                    e.preventDefault();
+                    choose(b.id);
+                    setQuery("");
+                    setTab("Serviços");
+                    setSheet("");
+                  }
+                }}
+                to={"/orcamentos/" + b.id}
+              >
                 <div>
                   <strong>{b.name}</strong>
                   <small>
@@ -104,7 +119,17 @@ export default function Budgets({ embedded = false }: { embedded?: boolean }) {
   );
   return (
     <>
-      <Link className="back-link" to="/orcamentos">
+      <Link
+        className="back-link"
+        onClick={(e) => {
+          if (embedded) {
+            e.preventDefault();
+            choose("");
+            setQuery("");
+          }
+        }}
+        to="/orcamentos"
+      >
         ← Orçamentos importados
       </Link>
       <div className="page-heading">
@@ -115,9 +140,11 @@ export default function Budgets({ embedded = false }: { embedded?: boolean }) {
             {b.sourceFile} • {b.sourceSheet} • {b.itemCount} serviços
           </p>
         </div>
-        <Link className="button-link" to={"/obras/" + b.workId}>
-          Abrir obra
-        </Link>
+        {!embedded && (
+          <Link className="button-link" to={"/obras/" + b.workId}>
+            Abrir obra
+          </Link>
+        )}
       </div>
       <div className="metrics">
         <Metric label="Subtotal sem BDI" value={money(num(b, "subtotal"))} />
@@ -239,7 +266,7 @@ export default function Budgets({ embedded = false }: { embedded?: boolean }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.map((s) => (
+                  {filtered.slice(0, limit).map((s) => (
                     <tr key={s.id}>
                       <td>{s.code}</td>
                       <td>
@@ -259,6 +286,11 @@ export default function Budgets({ embedded = false }: { embedded?: boolean }) {
                   ))}
                 </tbody>
               </table>
+              {filtered.length > limit && (
+                <button onClick={() => setLimit(limit + 20)}>
+                  Mostrar mais 20 de {filtered.length}
+                </button>
+              )}
             </div>
           )}
         </section>

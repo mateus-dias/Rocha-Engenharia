@@ -372,6 +372,13 @@ export function validate(kind: string, r: Row, state: State) {
   )
     throw Error("Informe um valor ou quantidade maior que zero.");
   if (kind === "measurements") {
+    if (
+      r.release === "Liberado" &&
+      (r.status !== "Aprovada" || num(r, "amount") <= 0)
+    )
+      throw Error(
+        "Para liberar, aprove a medição e informe um valor positivo.",
+      );
     const s = state.services.find((s) => s.id === r.serviceId);
     if (!s) throw Error("Selecione um serviço.");
     if (
