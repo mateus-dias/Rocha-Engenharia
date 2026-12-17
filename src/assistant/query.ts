@@ -1,3 +1,4 @@
+import { activeServices } from "../domain/rules";
 import { z } from "zod";
 import { accessibleState } from "../domain/access";
 import { type State, type Row } from "../domain/models";
@@ -41,7 +42,9 @@ const normal = (s: string) =>
 export function queryRecords(state: State, user: Row, input: unknown) {
   const query = querySchema.parse(input);
   const visible = accessibleState(state, user);
-  const rows = visible[query.kind]
+  const rows = (
+    query.kind === "services" ? activeServices(visible) : visible[query.kind]
+  )
     .map(
       (r) =>
         Object.fromEntries(

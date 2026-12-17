@@ -9,7 +9,7 @@ import {
   num,
   today,
 } from "../domain/models";
-import { stats, workStatus, can } from "../domain/rules";
+import { activeServices, stats, workStatus, can } from "../domain/rules";
 import { saveRecord, deleteRecord } from "../domain/actions";
 import { fields, blanks, titles } from "../components/Fields";
 import { accessibleState } from "../domain/access";
@@ -217,6 +217,36 @@ export function localAnswer(
   const scoped = workId
     ? view.works.filter((w) => w.id === workId)
     : view.works;
+  if (
+    !previous &&
+    /^(prioridades|resumo do dia|o que (devo |preciso )?fazer hoje|o que (esta )?pendente)/.test(
+      t,
+    )
+  ) {
+    const local = { ...view, works: scoped };
+    const alerts = insights(local, user);
+    return {
+      source: "Planejamento calculado",
+      text:
+        [
+          ...alerts.slice(0, 8).map((a) => a.text),
+          ...scoped.slice(0, 5).map((w) => {
+            const r = stats(local, [w]);
+            return (
+              w.name +
+              ": previsto " +
+              r.planned.toFixed(1) +
+              "%, executado " +
+              r.progress.toFixed(1) +
+              "%. Revise os próximos serviços e confirme os materiais."
+            );
+          }),
+        ].join("\n") || "Sem obras no filtro.",
+      links: scoped
+        .slice(0, 5)
+        .map((w) => ({ label: w.name, to: "/obras/" + w.id })),
+    };
+  }
   if (!previous && procurementIntent(message))
     return {
       source: "Planejamento calculado",
@@ -383,6 +413,7 @@ export function localAnswer(
 export function modelContext(state: State, user: Row) {
   const v = accessibleState(state, user),
     purchasePlan = procurement(state, user);
+  v.services = activeServices(v);
   return {
     date: today(),
     alerts: insights(state, user),

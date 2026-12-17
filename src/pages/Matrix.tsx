@@ -1,12 +1,13 @@
+import { addMonths } from "../imports/budget";
 import { useState } from "react";
 import { useApp } from "../app-context";
 import { type Row, num, money, sum, date } from "../domain/models";
-import { planned } from "../domain/rules";
+import { planned, reviewServices, serviceStatus } from "../domain/rules";
 export function spread(s: Row, dates: string[]) {
   let prev = 0;
   return dates.map((d, i) => {
     const end =
-      i === dates.length - 1
+      i === dates.length - 1 && d >= String(s.end)
         ? num(s, "amount")
         : Math.round((num(s, "amount") * planned(s, d)) / 100);
     const part = end - prev;
@@ -16,30 +17,16 @@ export function spread(s: Row, dates: string[]) {
 }
 export default function Matrix({ rows }: { rows: Row[] }) {
   const { allowed, open, can } = useApp(),
-    [original, toggle] = useState(false),
+    [preferExcel, toggle] = useState(true),
     [expanded, set] = useState<string[]>([]);
   if (!rows.length) return <p>Nenhum serviço neste filtro.</p>;
-  const review = allowed.services.filter(
-    (s) =>
-      !s.budgetId &&
-      s.name.trim().toUpperCase() === "CRONOGRAMA" &&
-      !num(s, "progress") &&
-      num(s, "amount") > 0 &&
-      allowed.budgets.some(
-        (b) =>
-          b.workId === s.workId &&
-          num(b, "amount") === num(s, "amount") &&
-          sum(allowed.services.filter((x) => x.budgetId === b.id)) ===
-            num(s, "amount"),
-      ) &&
-      !allowed.measurements.some((m) => m.serviceId === s.id),
-  );
+  const review = reviewServices(allowed);
   rows = rows.filter((s) => !review.includes(s));
   const timeline = allowed.services
     .filter((s) => !review.includes(s))
     .filter((s) => s.start && s.end);
   if (!timeline.length) return <p>Informe datas nos serviços.</p>;
-  const first = timeline.map((r) => String(r.start)).sort()[0],
+  let first = timeline.map((r) => String(r.start)).sort()[0],
     last = timeline
       .map((r) => String(r.end))
       .sort()
@@ -95,6 +82,39 @@ export default function Matrix({ rows }: { rows: Row[] }) {
       /* Orçamento manual */
     }
   }
+  const compatible =
+    source.size > 0 &&
+    allowed.budgets.length === 1 &&
+    Number(allowed.budgets[0].months) === 12 &&
+    !!allowed.budgets[0].start &&
+    rows.length === timeline.length &&
+    rows.length === allowed.services.length - review.length &&
+    rows.every((r) => r.budgetId === allowed.budgets[0].id) &&
+    rows.length === Number(allowed.budgets[0].itemCount);
+  const original = compatible && preferExcel;
+  if (original) {
+    first = String(allowed.budgets[0].start);
+    dates.splice(
+      0,
+      dates.length,
+      ...Array.from({ length: 12 }, (_, i) => addMonths(first, i + 1)),
+    );
+  }
+  const releases = allowed.measurements.filter(
+    (m) =>
+      m.release === "Liberado" &&
+      m.status === "Aprovada" &&
+      rows.some((s) => s.id === m.serviceId),
+  );
+  const month = (m: Row) =>
+    !m.releasedOn || String(m.releasedOn) < first
+      ? -1
+      : dates.findIndex(
+          (d, i) =>
+            String(m.releasedOn) < d ||
+            (i === dates.length - 1 && m.releasedOn === d),
+        );
+  const outside = sum(releases.filter((m) => month(m) < 0));
   const groups = new Map<string, Map<string, Row[]>>();
   const values = new Map<string, number[]>(),
     released = new Map<string, number>();
@@ -141,6 +161,29 @@ export default function Matrix({ rows }: { rows: Row[] }) {
       paid = items.reduce((v, s) => v + (released.get(s.id) || 0), 0),
       leaf = level === 2,
       s = items[0];
+    const ids = new Set(items.map((x) => x.id));
+    const monthly = dates.map(() => 0);
+    for (const m of releases)
+      if (ids.has(String(m.serviceId)) && month(m) >= 0)
+        monthly[month(m)] += num(m, "amount");
+    const weight = (fn: (x: Row) => number) =>
+      total
+        ? items.reduce((v, x) => v + fn(x) * num(x, "amount"), 0) / total
+        : items.reduce((v, x) => v + fn(x), 0) / items.length;
+    const goal = weight((x) => planned(x)),
+      done = weight((x) => num(x, "progress"));
+    const late = items.filter((x) => serviceStatus(x) === "Atrasado").length;
+    const status = late
+      ? late + " em atraso"
+      : done >= 100
+        ? "Concluído"
+        : items.some((x) => serviceStatus(x) === "Atenção")
+          ? "Atenção"
+          : done > goal
+            ? "Adiantado"
+            : done < goal
+              ? "Abaixo do plano"
+              : "No prazo";
     return (
       <tr key={key} className={"lvl" + level}>
         <td style={{ paddingLeft: 8 + level * 12 }}>
@@ -184,7 +227,23 @@ export default function Matrix({ rows }: { rows: Row[] }) {
             </button>
           )}
         </td>
-        <td>{money(src?.[0] ?? total)}</td>
+        <td>
+          {money(src?.[0] ?? total)}
+          <small style={{ display: "block" }}>
+            {src ? "Excel" : "Calculado"}
+            {src && src[0] !== total ? " · atual " + money(total) : ""}
+          </small>
+        </td>
+        <td
+          style={{
+            color: late ? "#ad211e" : done < goal ? "#955600" : "#086653",
+          }}
+        >
+          {status}
+          <small style={{ display: "block" }}>
+            {goal.toFixed(1)}% → {done.toFixed(1)}%
+          </small>
+        </td>
         <td style={paid ? { background: "#d7f6e5", color: "#06583d" } : {}}>
           {paid
             ? "✓ " + (paid < total ? "Parcial " : "Liberado ") + money(paid)
@@ -193,7 +252,24 @@ export default function Matrix({ rows }: { rows: Row[] }) {
         {dates.map((d, i) => {
           const n =
             src?.[i + 1] ?? items.reduce((v, x) => v + values.get(x.id)![i], 0);
-          return <td key={d}>{n ? money(n) : "—"}</td>;
+          const delta = src
+            ? n - items.reduce((a, x) => a + values.get(x.id)![i], 0)
+            : 0;
+          return (
+            <td key={d} style={monthly[i] ? { background: "#d7f6e5" } : {}}>
+              {n ? money(n) : "—"}
+              {monthly[i] > 0 && (
+                <small style={{ display: "block", color: "#06583d" }}>
+                  ✓ Liberado {money(monthly[i])}
+                </small>
+              )}
+              {delta !== 0 && (
+                <small style={{ display: "block", color: "#805400" }}>
+                  Cálculo: {money(n - delta)}
+                </small>
+              )}
+            </td>
+          );
         })}
       </tr>
     );
@@ -207,7 +283,8 @@ export default function Matrix({ rows }: { rows: Row[] }) {
           </summary>
           <p>
             Este serviço avulso repete o valor integral do orçamento. O cadastro
-            está preservado e ainda pode afetar outros indicadores.
+            está preservado, fora dos indicadores de avanço e compras previstas.
+            Confira a origem antes de alterar.
           </p>
           {can("services.edit") && (
             <button onClick={() => open("services", s)}>Revisar serviço</button>
@@ -223,24 +300,33 @@ export default function Matrix({ rows }: { rows: Row[] }) {
         {rows.length} serviços · {money(sum(rows))} · Clique em + para abrir.
         Verde indica liberação, não recebimento.
       </p>
-      {source.size > 0 &&
-        allowed.budgets.length === 1 &&
-        dates.length === 12 &&
-        rows.length === allowed.services.length - review.length && (
-          <label className="check-inline">
-            <input
-              type="checkbox"
-              checked={original}
-              onChange={(e) => toggle(e.target.checked)}
-            />
-            Comparar com Excel: valores originais dos grupos e etapas (12 meses)
-          </label>
-        )}
-      {original && (
+      {compatible && (
+        <div className="segmented">
+          <button
+            aria-pressed={original}
+            className={original ? "active" : ""}
+            onClick={() => toggle(true)}
+          >
+            Original do Excel
+          </button>
+          <button
+            aria-pressed={!original}
+            className={!original ? "active" : ""}
+            onClick={() => toggle(false)}
+          >
+            Planejamento atual
+          </button>
+        </div>
+      )}
+      <p>
+        {original
+          ? "Grupos e etapas: valores da planilha. Abaixo de cada diferença aparece o cálculo atual no mesmo período. Reprogramações fora do período: consulte Planejamento atual. Serviços individuais são estimativas."
+          : "Distribuição calculada pelo planejamento atual. A referência original requer um orçamento completo de 12 meses, sem filtros."}
+      </p>
+      {outside > 0 && (
         <p>
-          Referência da planilha financeira original nos grupos compatíveis.
-          Serviços individuais e linhas sem referência seguem a curva do
-          sistema; podem divergir por arredondamentos ou reprogramações.
+          Liberações sem data ou fora do período: {money(outside)}. Confira em
+          Medições.
         </p>
       )}
       <div className="ro-matrix">
@@ -249,12 +335,13 @@ export default function Matrix({ rows }: { rows: Row[] }) {
             <tr>
               <th>Etapa / serviço</th>
               <th>Total</th>
+              <th>Previsto → executado</th>
               <th>Liberação</th>
               {dates.map((d, i) => (
                 <th key={d}>
                   Mês {i + 1}
                   <br />
-                  até {date(d)}
+                  desde {date(i ? dates[i - 1] : first)}
                 </th>
               ))}
             </tr>
@@ -277,9 +364,8 @@ export default function Matrix({ rows }: { rows: Row[] }) {
         </table>
       </div>
       <small>
-        Distribuição calculada pela curva planejada ou estimativa linear desde{" "}
-        {date(first)}. As liberações correspondem às medições, sem atribuição
-        automática a um mês.
+        Avanço pelo plano vigente. Valores verdes pela data de autorização, não
+        pela data de recebimento. Último período até {date(dates.at(-1))}.
       </small>
     </section>
   );

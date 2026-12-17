@@ -63,6 +63,22 @@ export function saveRecord(
       r.workId !== old.workId)
   )
     throw Error("Altere o total e a obra pela compra vinculada.");
+  if (kind === "measurements") {
+    if (r.release !== "Liberado") delete r.releasedOn;
+    else {
+      if (!r.releasedOn && old?.release !== "Liberado") r.releasedOn = today();
+      if (
+        r.releasedOn &&
+        (String(r.releasedOn) < String(r.date) ||
+          String(r.releasedOn) > today() ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(String(r.releasedOn)) ||
+          !Number.isFinite(Date.parse(String(r.releasedOn))) ||
+          new Date(String(r.releasedOn)).toISOString().slice(0, 10) !==
+            r.releasedOn)
+      )
+        throw Error("A data de autorização deve estar entre a medição e hoje.");
+    }
+  }
   validate(kind, r, next);
   if (
     kind === "services" &&
@@ -145,10 +161,26 @@ export function saveRecord(
   }
   next.history.push({
     id: uid(),
-    name: `${old ? "Atualização" : "Cadastro"}: ${r.name}`,
+    name:
+      old &&
+      kind === "services" &&
+      (old.start !== r.start || old.end !== r.end || old.plan !== r.plan)
+        ? "Reprogramação: " +
+          r.name +
+          " · " +
+          old.start +
+          " a " +
+          old.end +
+          " → " +
+          r.start +
+          " a " +
+          r.end
+        : `${old ? "Atualização" : "Cadastro"}: ${r.name}`,
     workId: kind === "works" ? r.id : r.workId,
     date: today(),
     author: user.name,
+    previousPlan:
+      old && kind === "services" && old.plan !== r.plan ? old.plan : undefined,
     type: kind === "services" ? "progress" : "change",
     serviceId: kind === "services" ? r.id : undefined,
     progress: kind === "services" ? r.progress : undefined,

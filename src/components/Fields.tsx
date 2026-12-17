@@ -130,6 +130,9 @@ export const fields: Record<Kind, Field[]> = {
     f("release", "Liberação da nota / valor", "select", {
       options: ["Pendente", "Liberado"],
     }),
+    f("releasedOn", "Data de autorização do valor", "date", {
+      hint: "Ao liberar, deixe em branco para usar hoje. Para liberações antigas, informe a data real.",
+    }),
     f("name", "Número da medição", "text", { required: true }),
     f("date", "Data da medição", "date", { required: true }),
     f("quantity", "Quantidade medida", "number"),

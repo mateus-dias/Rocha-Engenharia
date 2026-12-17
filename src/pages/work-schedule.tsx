@@ -4,19 +4,26 @@ import { procurement } from "../assistant/procurement";
 import { useState } from "react";
 import { useApp } from "../app-context";
 import { money, num, date, today, day } from "../domain/models";
-import { planned, serviceStatus } from "../domain/rules";
+import {
+  activeServices,
+  matchesSchedule,
+  planned,
+  serviceStatus,
+} from "../domain/rules";
 import { Badge, Progress, Empty } from "../components/ui-elements";
-export default function Schedule() {
+export default function Schedule({ initial = "Todos" }: { initial?: string }) {
   const { allowed: state, user, can, open, workId } = useApp(),
     [horizon, setHorizon] = useState(
       Number((state.works.length === 1 && state.works[0].planningDays) || 15),
     ),
+    [filter, setFilter] = useState(initial),
     [view, setView] = useState("Mensal"),
     [q, search] = useState(""),
     [scale, setScale] = useState("Todo o período"),
     [offset, setOffset] = useState(0);
   const plan = procurement(state, user, horizon);
-  const rows = [...state.services]
+  const rows = activeServices(state)
+    .filter((s) => matchesSchedule(state, s, filter))
     .filter((s) =>
       [s.name, s.code, s.stage]
         .join(" ")
@@ -119,8 +126,27 @@ export default function Schedule() {
         onChange={(e) => search(e.target.value)}
       />{" "}
       <div className="toolbar">
+        <label>
+          Exibir{" "}
+          <select value={filter} onChange={(e) => setFilter(e.target.value)}>
+            {[
+              "Todos",
+              "Atrasados",
+              "Em atenção",
+              "Próximos 7 dias",
+              "Próximos 15 dias",
+              "A medir",
+              "A aprovar",
+              "A liberar",
+              "Liberados",
+              "Concluídos",
+            ].map((x) => (
+              <option key={x}>{x}</option>
+            ))}
+          </select>
+        </label>
         <div className="segmented">
-          {["Mensal", "Gantt", "Simplificado"].map((v) => (
+          {["Mensal", "Gantt", "Simplificado", "Reprogramação"].map((v) => (
             <button
               className={v === view ? "active" : ""}
               onClick={() => setView(v)}
@@ -130,7 +156,7 @@ export default function Schedule() {
             </button>
           ))}
         </div>
-        {view !== "Mensal" && (
+        {view !== "Mensal" && view !== "Reprogramação" && (
           <label>
             Escala{" "}
             <select
@@ -146,23 +172,59 @@ export default function Schedule() {
             </select>
           </label>
         )}
-        {view !== "Mensal" && scale !== "Todo o período" && (
-          <>
-            <button onClick={() => setOffset((n) => n - range)}>
-              ← Período anterior
-            </button>
-            <button onClick={() => setOffset(0)}>Hoje</button>
-            <button onClick={() => setOffset((n) => n + range)}>
-              Próximo período →
-            </button>
-          </>
-        )}
+        {view !== "Mensal" &&
+          view !== "Reprogramação" &&
+          scale !== "Todo o período" && (
+            <>
+              <button onClick={() => setOffset((n) => n - range)}>
+                ← Período anterior
+              </button>
+              <button onClick={() => setOffset(0)}>Hoje</button>
+              <button onClick={() => setOffset((n) => n + range)}>
+                Próximo período →
+              </button>
+            </>
+          )}
       </div>
       <p className="muted">
         Planejamento por pontos cadastrados ou estimativa linear. Edite os
         serviços para alterar datas, dependências e andamento.
       </p>
-      {view === "Mensal" ? (
+      {view === "Reprogramação" ? (
+        <section
+          className="panel"
+          style={{ maxHeight: "55vh", overflow: "auto" }}
+        >
+          <p>
+            Revise datas, dependências e curva acumulada. Se mudar o período,
+            atualize os pontos ou limpe a curva para usar distribuição linear. A
+            planilha de origem permanece preservada.
+          </p>
+          {rows.length === 0 && <Empty />}
+          {rows.map((s) => (
+            <div key={s.id} className="list-row">
+              <div>
+                <b>
+                  {s.code} {s.name}
+                </b>
+                <p>
+                  {date(s.start)} – {date(s.end)} · {serviceStatus(s)} ·{" "}
+                  {s.progress || 0}% executado
+                </p>
+                {s.dependencyId && (
+                  <small>
+                    Depende de{" "}
+                    {state.services.find((x) => x.id === s.dependencyId)?.name}
+                  </small>
+                )}
+              </div>
+              {can("services.edit") && (
+                <button onClick={() => open("services", s)}>Reprogramar</button>
+              )}
+            </div>
+          ))}
+        </section>
+      ) : view === "Mensal" ? (
         <Matrix rows={rows} />
       ) : !rows.length ? (
         <Empty />

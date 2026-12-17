@@ -7,7 +7,13 @@ import {
   today,
   sum,
 } from "../domain/models";
-import { stats, planned, serviceStatus, workStatus } from "../domain/rules";
+import {
+  activeServices,
+  stats,
+  planned,
+  serviceStatus,
+  workStatus,
+} from "../domain/rules";
 export interface ReportColumn {
   key: string;
   label: string;
@@ -202,7 +208,7 @@ export function buildReport(
       result.columns.push(c("amount", "Contratado", 28, "money"));
       result.orientation = "landscape";
     }
-    result.rows = state.services
+    result.rows = activeServices(state)
       .filter(within)
       .filter(
         (s) =>

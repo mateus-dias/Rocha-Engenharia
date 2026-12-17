@@ -1,8 +1,15 @@
+import { insights } from "../assistant/insights";
 import { useParams, Link, useSearchParams } from "react-router-dom";
 
 import { useApp, AppContext } from "../app-context";
-import { stats, workStatus } from "../domain/rules";
-import { money, date, type Kind } from "../domain/models";
+import { procurement } from "../assistant/procurement";
+import {
+  matchesSchedule,
+  reviewServices,
+  stats,
+  workStatus,
+} from "../domain/rules";
+import { day, today, sum, num, money, date, type Kind } from "../domain/models";
 import { Badge, Metric, Progress } from "../components/ui-elements";
 import Suppliers from "./Suppliers";
 import Records from "./Records";
@@ -41,6 +48,29 @@ export default function Work() {
     history: ctx.allowed.history.filter((s) => s.workId === id),
   };
   const s = stats(scoped);
+  const go = (filter: string) => change({ tab: "Cronograma", filter });
+  const plan =
+    tab === "Resumo"
+      ? procurement(scoped, ctx.user, Number(w.planningDays || 15))
+      : null;
+  const forecast = plan
+    ? insights(scoped, ctx.user).find((a) => a.id === "forecast:" + w.id)
+    : null;
+  const buys = (plan?.items || [])
+    .flatMap((i) =>
+      i.materials
+        .filter((m) => m.toBuy > 0)
+        .map((m) => ({ ...m, service: i.service })),
+    )
+    .sort((a, b) => a.orderBy.localeCompare(b.orderBy));
+  const gap = s.progress - s.planned,
+    remaining = day(String(w.end)) - day(today());
+  const upcoming = s.services
+    .filter((x) => num(x, "progress") < 100 && String(x.start) >= today())
+    .sort((a, b) => String(a.start).localeCompare(String(b.start)));
+  const overdue = s.services
+    .filter((x) => matchesSchedule(scoped, x, "Atrasados"))
+    .sort((a, b) => String(a.end).localeCompare(String(b.end)));
   const types: Record<string, Kind> = {
     Serviços: "services",
     Medições: "measurements",
@@ -117,19 +147,144 @@ export default function Work() {
       </div>
       {tab === "Resumo" ? (
         <>
+          <section className="panel">
+            <h3>
+              {s.services.length
+                ? "Previsto " +
+                  s.planned.toFixed(1) +
+                  "% · Executado " +
+                  s.progress.toFixed(1) +
+                  "% · " +
+                  (gap > 0 ? "+" : "") +
+                  gap.toFixed(1) +
+                  " p.p."
+                : "Sem serviços no planejamento"}
+            </h3>
+            <Progress value={s.progress} planned={s.planned} />
+            <p>
+              {date(w.start)} a {date(w.end)} ·{" "}
+              {w.status === "Concluída"
+                ? "Concluída"
+                : remaining >= 0
+                  ? remaining + " dias até o prazo"
+                  : -remaining + " dias após o prazo"}
+            </p>
+            {!!reviewServices(scoped).length && (
+              <p className="error">
+                Possível duplicidade fora dos indicadores. Revise o serviço
+                CRONOGRAMA na matriz mensal.
+              </p>
+            )}
+            {forecast && <p className="error">{forecast.text}</p>}
+            <h3>Prioridades de hoje</h3>
+            <div className="toolbar">
+              {[
+                "Atrasados",
+                "Em atenção",
+                "A medir",
+                "A aprovar",
+                "A liberar",
+                "Próximos 15 dias",
+                "Concluídos",
+              ].map((f) => {
+                const count = s.services.filter((x) =>
+                  matchesSchedule(scoped, x, f),
+                ).length;
+                return (
+                  <button
+                    key={f}
+                    onClick={() => go(f)}
+                    style={
+                      count && f === "Atrasados"
+                        ? { color: "#ac2019", background: "#fff1ef" }
+                        : {}
+                    }
+                  >
+                    {f} · {count}
+                  </button>
+                );
+              })}
+            </div>
+            <small>
+              Contagem de serviços. A medir compara avanço físico proporcional
+              com medições já lançadas.
+            </small>
+            {overdue.length > 0 && (
+              <p>
+                <b>Revisar equipe e prazo:</b> {overdue[0].name} · vencido há{" "}
+                {day(today()) - day(String(overdue[0].end))} dias.{" "}
+                {
+                  s.services.filter(
+                    (x) =>
+                      x.dependencyId === overdue[0].id &&
+                      num(x, "progress") < 100,
+                  ).length
+                }{" "}
+                dependentes diretos pendentes.
+              </p>
+            )}
+            {buys.slice(0, 3).map((m, i) => (
+              <p key={i}>
+                <b>Pedir até {date(m.orderBy)}:</b> {m.toBuy} {m.unit} de{" "}
+                {m.name} · {m.service} · risco estimado de {m.riskDays} dias.
+              </p>
+            ))}
+            <p>
+              Próximos {plan?.days} dias: {buys.length} necessidades estimadas
+              de compra ·{" "}
+              {plan?.items.filter((i) => !i.materials.length).length} serviços
+              sem composição. Confira os insumos antes de comprar.
+            </p>
+            <div className="toolbar">
+              <button onClick={() => setTab("Cronograma")}>
+                Ver cronograma e compras previstas
+              </button>
+              <button onClick={() => setTab("Compras")}>Compras</button>
+              <button onClick={() => setTab("Medições")}>Ver medições</button>
+            </div>
+            <p>
+              <b>Próximos inícios</b>
+            </p>
+            {upcoming.slice(0, 3).map((x) => (
+              <p key={x.id}>
+                {date(x.start)} · {x.name}
+                {s.services.some(
+                  (a) => a.id === x.dependencyId && num(a, "progress") < 100,
+                )
+                  ? " · conferir etapa anterior"
+                  : ""}
+              </p>
+            ))}
+            {!upcoming.length && <small>Nenhum novo início previsto.</small>}
+            <details>
+              <summary>Últimas alterações</summary>
+              {scoped.history
+                .slice(-5)
+                .reverse()
+                .map((h) => (
+                  <p key={h.id}>
+                    {date(String(h.date).slice(0, 10))} · {h.name}
+                  </p>
+                ))}
+            </details>
+          </section>
           <div className="metrics">
             <Metric label="Contratado" value={money(s.contracted)} />
-            <Metric label="Medido" value={money(s.measured)} />
+            <Metric label="Medições aprovadas" value={money(s.measured)} />
+            <Metric
+              label="Liberado (não indica recebimento)"
+              value={money(
+                sum(
+                  scoped.measurements.filter(
+                    (m) => m.status === "Aprovada" && m.release === "Liberado",
+                  ),
+                ),
+              )}
+            />
             <Metric label="Recebido" value={money(s.received)} />
             <Metric label="Falta receber" value={money(s.pending)} />
           </div>
           <section className="panel">
-            <h3>Execução física</h3>
-            <Progress value={s.progress} planned={s.planned} />
-            <p>
-              Planejado {s.planned.toFixed(1)}% • Início {date(w.start)} •
-              Conclusão {date(w.end)}
-            </p>
             <p>{w.description}</p>
             {ctx.can("works.edit") && (
               <button onClick={() => ctx.open("works", w)}>Editar obra</button>
@@ -174,7 +329,10 @@ export default function Work() {
       ) : tab === "Fornecedores e preços" ? (
         <Suppliers embedded />
       ) : tab === "Cronograma" ? (
-        <Schedule />
+        <Schedule
+          key={params.get("filter")}
+          initial={params.get("filter") || "Todos"}
+        />
       ) : tab === "Diário" ? (
         <Diary />
       ) : tab === "Orçamentos" ? (

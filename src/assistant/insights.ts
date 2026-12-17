@@ -1,12 +1,38 @@
 import { procurement } from "./procurement";
 import { type State, type Row, num, today, money } from "../domain/models";
 import { accessibleState } from "../domain/access";
-import { stats, workStatus } from "../domain/rules";
+import {
+  reviewServices,
+  matchesSchedule,
+  stats,
+  workStatus,
+} from "../domain/rules";
 export function insights(state: State, user: Row) {
   const view = accessibleState(state, user),
     alerts: { id: string; text: string }[] = [];
   for (const w of view.works) {
     const s = stats(view, [w]);
+    if (reviewServices(view).some((x) => x.workId === w.id))
+      alerts.push({
+        id: "duplicate:" + w.id,
+        text:
+          w.name +
+          ": revisar serviço CRONOGRAMA que repete o orçamento e está fora do avanço.",
+      });
+    for (const f of ["A medir", "A aprovar", "A liberar", "Em atenção"]) {
+      const n = s.services.filter((x) => matchesSchedule(view, x, f)).length;
+      if (n)
+        alerts.push({
+          id: f + ":" + w.id,
+          text:
+            w.name +
+            ": " +
+            f +
+            " · " +
+            n +
+            " serviço(s). Confira o cronograma.",
+        });
+    }
     const elapsed = Math.floor(
       (Date.parse(today()) - Date.parse(String(w.start))) / 86400000,
     );

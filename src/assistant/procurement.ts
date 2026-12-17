@@ -6,7 +6,7 @@ const normalize = (v: unknown) =>
     .toLowerCase()
     .replace(/[^a-z0-9]/g, "");
 import { accessibleState } from "../domain/access";
-import { planned } from "../domain/rules";
+import { planned, activeServices } from "../domain/rules";
 export const procurementIntent = (message: string) =>
   /materia|comprar|planej.*compra|antecedencia|antecedência/i.test(message) &&
   !/(cadastr|cri[ae]|criar|registr|lan[cç]|adicion|edit|alter|atualiz|exclu|apag|remov)/i.test(
@@ -38,7 +38,7 @@ export function procurement(
       Math.max(0, num(p, "quantity") - num(p, "receivedQuantity")),
     ]),
   );
-  const services = v.services
+  const services = activeServices(v)
     .filter(
       (s) =>
         (!workId || s.workId === workId) &&

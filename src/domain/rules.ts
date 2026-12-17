@@ -68,9 +68,36 @@ export function serviceBalance(s: Row, state: State) {
     contractedUnreceived: Math.max(0, num(s, "amount") - received),
   };
 }
+export function reviewServices(allowed: State) {
+  return allowed.services.filter(
+    (s) =>
+      !s.budgetId &&
+      s.name.trim().toUpperCase() === "CRONOGRAMA" &&
+      !num(s, "progress") &&
+      num(s, "amount") > 0 &&
+      allowed.budgets.some(
+        (b) =>
+          b.workId === s.workId &&
+          num(b, "amount") === num(s, "amount") &&
+          sum(
+            allowed.services.filter(
+              (x) => x.workId === s.workId && x.budgetId === b.id,
+            ),
+          ) === num(s, "amount"),
+      ) &&
+      !allowed.purchases.some((x) => x.serviceId === s.id) &&
+      !allowed.entries.some((x) => x.serviceId === s.id) &&
+      !allowed.services.some((x) => x.dependencyId === s.id) &&
+      !allowed.measurements.some((m) => m.serviceId === s.id),
+  );
+}
+export function activeServices(state: State) {
+  const skip = new Set(reviewServices(state));
+  return state.services.filter((s) => !skip.has(s));
+}
 export function stats(state: State, works = state.works, at = today()) {
   const ids = new Set(works.map((w) => w.id)),
-    services = state.services.filter((s) => ids.has(String(s.workId))),
+    services = activeServices(state).filter((s) => ids.has(String(s.workId))),
     measurements = state.measurements.filter(
       (m) => ids.has(String(m.workId)) && m.status === "Aprovada",
     ),
@@ -123,7 +150,7 @@ export function workStatus(w: Row, state: State, at = today()) {
     )
   )
     return String(w.status);
-  const ss = state.services.filter((s) => s.workId === w.id);
+  const ss = activeServices(state).filter((s) => s.workId === w.id);
   if (String(w.end) < at || ss.some((s) => serviceStatus(s, at) === "Atrasado"))
     return "Atrasada";
   if (ss.some((s) => serviceStatus(s, at) === "Atenção")) return "Em atenção";
@@ -480,4 +507,40 @@ export function validate(kind: string, r: Row, state: State) {
     )
   )
     throw Error("Este e-mail já está cadastrado.");
+}
+
+export function matchesSchedule(
+  state: State,
+  s: Row,
+  filter: string,
+  at = today(),
+) {
+  const progress = num(s, "progress"),
+    ms = state.measurements.filter((m) => m.serviceId === s.id),
+    approved = ms.filter((m) => m.status === "Aprovada");
+  switch (filter) {
+    case "Atrasados":
+      return serviceStatus(s, at) === "Atrasado";
+    case "Em atenção":
+      return serviceStatus(s, at) === "Atenção";
+    case "Próximos 7 dias":
+    case "Próximos 15 dias":
+      return (
+        progress < 100 &&
+        String(s.end) >= at &&
+        day(String(s.start)) - day(at) <= (filter.includes("7") ? 7 : 15)
+      );
+    case "A medir":
+      return Math.round((num(s, "amount") * progress) / 100) > sum(ms);
+    case "A aprovar":
+      return ms.some((m) => m.status === "Rascunho");
+    case "A liberar":
+      return approved.some((m) => m.release !== "Liberado");
+    case "Liberados":
+      return approved.some((m) => m.release === "Liberado");
+    case "Concluídos":
+      return progress >= 100;
+    default:
+      return true;
+  }
 }

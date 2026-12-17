@@ -305,10 +305,42 @@ describe("Saldos e regras de obras", () => {
 
 it("libera medição aprovada sem alterar o caixa e impede liberação de rascunho", () => {
   const state = seed();
-  const m = state.measurements.find(x => x.status === "Aprovada")!;
+  const m = state.measurements.find((x) => x.status === "Aprovada")!;
   const released = { ...m, release: "Liberado" };
-  expect(() => validate("measurements", { ...released, status: "Rascunho" }, state)).toThrow(/aprove/);
+  expect(() =>
+    validate("measurements", { ...released, status: "Rascunho" }, state),
+  ).toThrow(/aprove/);
   const next = saveRecord(state, "measurements", released, admin());
   expect(next.entries).toEqual(state.entries);
-  expect(parseBackup(JSON.stringify(next)).measurements.find(x => x.id === m.id)?.release).toBe("Liberado");
+  expect(
+    parseBackup(JSON.stringify(next)).measurements.find((x) => x.id === m.id)
+      ?.release,
+  ).toBe("Liberado");
+});
+
+it("isola cópia do contrato no avanço sem apagar registros nem ocultar serviço com execução", () => {
+  const state = seed(),
+    w = state.works[0],
+    before = stats(state, [w]);
+  state.budgets.push({
+    id: "ref",
+    name: "Base",
+    workId: w.id,
+    amount: w.amount,
+  });
+  before.services.forEach((s) => (s.budgetId = "ref"));
+  const extra = {
+    id: "repeat",
+    workId: w.id,
+    name: "CRONOGRAMA",
+    amount: w.amount,
+    progress: 0,
+    start: "2020-01-01",
+    end: "2020-01-01",
+  };
+  state.services.push(extra);
+  expect(stats(state, [w]).planned).toBe(before.planned);
+  expect(state.services).toContain(extra);
+  extra.progress = 1;
+  expect(stats(state, [w]).services).toContain(extra);
 });
