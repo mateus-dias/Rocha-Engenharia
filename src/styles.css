@@ -2441,3 +2441,79 @@ dialog::backdrop {
   max-width: 100%;
   overflow: auto;
 }
+
+/* O documento não acompanha o gesto dentro de um diálogo. */
+@media screen {
+  html:has(dialog[open]),
+  body:has(dialog[open]) {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  dialog {
+    max-width: calc(100% - 24px);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    overflow-wrap: anywhere;
+  }
+  dialog :is(form, .form-grid, .checks, .modal-head, .modal-footer, .bm, .cells, .bar, details, section, label) > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+  dialog .modal-head .icon-btn {
+    flex: none;
+  }
+  dialog .modal-footer {
+    flex-wrap: wrap;
+  }
+  dialog :is(button, label, select, input, textarea) {
+    max-width: 100%;
+  }
+  dialog button {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  dialog select {
+    text-overflow: ellipsis;
+  }
+}
+@media screen and (max-width: 900px), screen and (pointer: coarse) {
+  html, body {
+    overflow-x: clip;
+    overscroll-behavior-x: none;
+  }
+  dialog {
+    max-width: calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+  dialog :is(input, select, textarea) {
+    font-size: 16px;
+  }
+  dialog input[type="date"] {
+    display: block;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  dialog:not(:has(table)) {
+    touch-action: pan-y pinch-zoom;
+  }
+  .table-scroll, .ro-matrix, div:has(> table) {
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+}
+@media screen and (max-width: 640px) {
+  dialog .form-grid, dialog .checks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  dialog .modal-footer button {
+    flex: 1 1 115px;
+  }
+}
+@media screen and (max-height: 560px) {
+  dialog .modal-footer, dialog .bm .foot {
+    position: static;
+  }
+}
