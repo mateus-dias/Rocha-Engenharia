@@ -1,4 +1,4 @@
-import { type Row, type State, day, today, num, sum } from "./models";
+import { money, type Row, type State, day, today, num, sum } from "./models";
 export function planned(s: Row, at = today()): number {
   const points = String(s.plan || "")
     .split(";")
@@ -124,6 +124,9 @@ export function stats(state: State, works = state.works, at = today()) {
   return {
     contracted,
     measured: sum(measurements),
+    released: sum(measurements.filter((x) => x.release === "Liberado")),
+    contractBalance: contracted - sum(measurements),
+    measuredPercent: contracted ? (100 * sum(measurements)) / contracted : 0,
     invoiced: sum(state.invoices.filter((i) => ids.has(String(i.workId)))),
     received,
     paid,
@@ -408,15 +411,28 @@ export function validate(kind: string, r: Row, state: State) {
       );
     const s = state.services.find((s) => s.id === r.serviceId);
     if (!s) throw Error("Selecione um serviço.");
+    const used = sum(
+      state.measurements.filter(
+        (m) => m.serviceId === s.id && m.id !== r.id && m.status === "Aprovada",
+      ),
+    );
+    const available = num(s, "amount") - used;
     if (
-      sum(
-        state.measurements.filter((m) => m.serviceId === s.id && m.id !== r.id),
-      ) +
-        num(r, "amount") >
-      num(s, "amount")
+      !["Rascunho", "Rejeitada", "Cancelada"].includes(String(r.status)) &&
+      num(r, "amount") > available
     )
       throw Error(
-        "A medição ultrapassa o contratado. Atualize explicitamente o valor do serviço por aditivo antes de medir.",
+        "A medição ultrapassa o contratado de " +
+          money(num(s, "amount")) +
+          ". Aprovado: " +
+          money(used) +
+          ". Saldo: " +
+          money(available) +
+          ". Pedido: " +
+          money(num(r, "amount")) +
+          ". Excesso: " +
+          money(num(r, "amount") - available) +
+          ". Use Total esperado para um boletim com vários serviços.",
       );
     if (
       state.measurements.some(
@@ -531,7 +547,7 @@ export function matchesSchedule(
         day(String(s.start)) - day(at) <= (filter.includes("7") ? 7 : 15)
       );
     case "A medir":
-      return Math.round((num(s, "amount") * progress) / 100) > sum(ms);
+      return Math.round((num(s, "amount") * progress) / 100) > sum(approved);
     case "A aprovar":
       return ms.some((m) => m.status === "Rascunho");
     case "A liberar":

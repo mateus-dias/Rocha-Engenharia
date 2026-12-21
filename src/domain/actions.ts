@@ -7,6 +7,34 @@ export function saveRecord(
   user: Row,
 ): State {
   const old = state[kind].find((r) => r.id === row.id);
+  if (kind === "measurements" && (old?.sheetId || row.sheetId))
+    throw Error("Edite o boletim completo em Medições.");
+  if (
+    kind === "measurements" &&
+    old &&
+    ["serviceId", "workId", "amount", "quantity", "percent"].some(
+      (k) => String(row[k] ?? "") !== String(old[k] ?? ""),
+    )
+  )
+    throw Error(
+      "Medição anterior aos boletins: preserve o serviço e os quantitativos originais. Faça a conciliação antes de retificar.",
+    );
+  if (
+    kind === "services" &&
+    old &&
+    state.measurements.some(
+      (m) => m.sheetId && m.serviceId === old.id && m.status === "Aprovada",
+    )
+  ) {
+    if (
+      Number(row.amount) !== Number(old.amount) ||
+      Number(row.quantity) !== Number(old.quantity) ||
+      row.unit !== old.unit
+    )
+      throw Error("Serviço com boletim aprovado: preserve a base contratual.");
+    if (num(row, "progress") !== num(old, "progress"))
+      throw Error("Ajuste a execução pelo boletim de medição.");
+  }
   if (!can(user, kind + (old ? ".edit" : ".create")))
     throw Error("Seu perfil não permite esta ação.");
   const next = structuredClone(state),
@@ -85,7 +113,7 @@ export function saveRecord(
     old &&
     num(r, "amount") <
       next.measurements
-        .filter((m) => m.serviceId === r.id)
+        .filter((m) => m.serviceId === r.id && m.status === "Aprovada")
         .reduce((a, m) => a + num(m, "amount"), 0)
   )
     throw Error("O contrato do serviço não pode ficar abaixo do já medido.");
@@ -193,6 +221,14 @@ export function deleteRecord(
   row: Row,
   user: Row,
 ): State {
+  if (
+    (kind === "measurements" && row.sheetId) ||
+    (kind === "works" &&
+      state.measurements.some((x) => x.workId === row.id && x.sheetId))
+  )
+    throw Error(
+      "Preserve o histórico dos boletins. Use cancelamento justificado.",
+    );
   if (!can(user, kind + ".delete"))
     throw Error("Seu perfil não permite excluir.");
   const next = structuredClone(state);

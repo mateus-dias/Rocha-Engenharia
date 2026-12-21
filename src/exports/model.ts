@@ -285,18 +285,33 @@ export function buildReport(
       "Preços unitários preservam a precisão da planilha. Centavos residuais são distribuídos para fechar os totais. Os serviços de acompanhamento incluem BDI rateado. O custo da licitação não prova a despesa real da empresa.",
     );
   } else if (title === "Medições") {
+    result.orientation = "landscape";
+    result.notes.push(
+      "Competência pelo fim do período. Totais somente de aprovações. Liberação não é recebimento.",
+    );
     result.columns = [
       c("work", "Obra", 30),
-      c("name", "Medição", 21),
+      c("name", "Boletim", 21),
+      c("interval", "Período", 42),
+      c("physical", "Execução", 22),
+      c("authorization", "Liberação", 28),
       c("service", "Serviço", 58),
       c("date", "Data", 22),
       c("status", "Situação", 22),
       c("amount", "Valor", 33, "money"),
     ];
-    const rows = state.measurements.filter(within);
+    const rows = state.measurements.filter((r) =>
+      within({ ...r, date: r.to || r.date }),
+    );
     result.rows = rows.map((r) => ({
       work: work(r),
       name: r.name,
+      interval: r.from ? date(r.from) + " a " + date(r.to) : date(r.date),
+      physical:
+        r.sheetId && r.mode !== "cash"
+          ? String(r.percent) + "% · " + r.quantity
+          : "—",
+      authorization: r.release === "Liberado" ? date(r.releasedOn) : "Pendente",
       service: state.services.find((s) => s.id === r.serviceId)?.name || "",
       date: date(r.date),
       status: String(r.status || ""),

@@ -1,3 +1,6 @@
+import Bulletin from "./components/Bulletin";
+import { commitSheet } from "./domain/bulletin";
+import { api } from "./cloud/client";
 import {
   lazy,
   Suspense,
@@ -477,14 +480,27 @@ export default function App() {
           </main>
         </div>
       </div>
-      {editor && (
-        <Editor
-          kind={editor.kind}
+      {editor?.kind === "measurements" &&
+      (!editor.row.id || editor.row.sheetId) ? (
+        <Bulletin
           row={editor.row}
-          state={allowed}
-          save={(r) => save(editor.kind, r)}
           close={close}
+          save={async (sheet) => {
+            if (demoMode) await replace(commitSheet(state, sheet, user));
+            else setState((await api({ operation: "bulletin", sheet })).state);
+            notify("Boletim salvo.");
+          }}
         />
+      ) : (
+        editor && (
+          <Editor
+            kind={editor.kind}
+            row={editor.row}
+            state={allowed}
+            save={(r) => save(editor.kind, r)}
+            close={close}
+          />
+        )
       )}
       {toast && (
         <div className="toast" role="status">

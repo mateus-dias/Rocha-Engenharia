@@ -1,3 +1,4 @@
+import { commitSheet } from "../../src/domain/bulletin";
 import { z } from "zod";
 import { authenticate } from "../../src/cloud/server";
 import { accessibleState } from "../../src/domain/access";
@@ -34,7 +35,9 @@ export default async (request: Request) => {
         { status: 409 },
       );
     let next: State;
-    if (body.operation === "replace") {
+    if (body.operation === "bulletin") {
+      next = commitSheet(state, body.sheet, user);
+    } else if (body.operation === "replace") {
       if (user.role !== "Administrador")
         throw Error(
           "Importação/restauração completa disponível apenas ao administrador.",
@@ -95,6 +98,8 @@ export default async (request: Request) => {
             "O e-mail de autenticação não pode ser alterado neste formulário.",
           );
       }
+      if (kind === "measurements" && body.operation === "save" && !original)
+        throw Error("Abra o novo boletim em Medições e atualize a página.");
       if (body.operation === "save") next = saveRecord(state, kind, row, user);
       else {
         if (!original) throw Error("Registro não encontrado.");
@@ -118,7 +123,10 @@ export default async (request: Request) => {
       expected_revision: revision,
       next_data: next,
       actor_id: auth.id,
-      action_name: body.operation + ":" + (body.kind || "backup"),
+      action_name:
+        body.operation === "bulletin"
+          ? "bulletin:measurements"
+          : body.operation + ":" + (body.kind || "backup"),
     });
     if (error)
       throw Error(

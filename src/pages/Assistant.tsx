@@ -204,6 +204,30 @@ export default function Assistant() {
     setBusy(true);
     setError("");
     try {
+      if (pending.kind === "measurements" && pending.operation === "save") {
+        const draft = pending.row;
+        const original = draft.id
+          ? ctx.allowed.measurements.find((r) => r.id === draft.id)
+          : undefined;
+        const service = ctx.allowed.services.find(
+          (r) => r.id === draft.serviceId,
+        );
+        if (draft.id && !original) throw Error("Medição indisponível.");
+        if (service && draft.workId && draft.workId !== service.workId)
+          throw Error("O serviço não pertence à obra. Confira o pedido.");
+        ctx.open(
+          "measurements",
+          original || {
+            ...draft,
+            workId: draft.workId || service?.workId || "",
+            serviceId: service?.id || "",
+            expected: draft.amount ? String(Number(draft.amount) / 100) : "",
+          },
+        );
+        setPending(undefined);
+        setPendingMessage("");
+        return;
+      }
       const checked = prepareAction(pending, ctx.state, ctx.user);
       if (checked.missing.length)
         throw Error("Complete os campos obrigatórios antes de confirmar.");
@@ -523,6 +547,12 @@ export default function Assistant() {
                   : ""}{" "}
                 Confira os vínculos antes de confirmar.
               </p>
+            ) : pending.kind === "measurements" ? (
+              <p>
+                Confira a obra, o período e os serviços no boletim. O valor
+                informado será usado para conferência. A gravação só ocorre na
+                tela de medição.
+              </p>
             ) : (
               <div className="form-grid">
                 {fields[pending.kind]
@@ -601,7 +631,9 @@ export default function Assistant() {
                 <Check size={16} />
                 {pending.operation === "delete"
                   ? "Confirmar exclusão"
-                  : "Confirmar e gravar"}
+                  : pending.kind === "measurements"
+                    ? "Abrir boletim"
+                    : "Confirmar e gravar"}
               </button>
               <button
                 disabled={busy}

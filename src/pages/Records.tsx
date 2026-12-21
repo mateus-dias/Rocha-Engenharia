@@ -1,3 +1,4 @@
+import MeasurementOverview from "./MeasurementOverview";
 import { useState } from "react";
 import { useApp } from "../app-context";
 import { type Kind, type Row, num, money, date, today } from "../domain/models";
@@ -130,9 +131,10 @@ export default function Records({
       )}
       {embedded && can(kind + ".create") && (
         <button className="primary" onClick={() => open(kind)}>
-          + Cadastrar
+          + {kind === "measurements" ? "Novo boletim" : "Cadastrar"}
         </button>
       )}
+      {kind === "measurements" && <MeasurementOverview />}
       <section className="panel records">
         <div className="toolbar">
           <input
@@ -227,6 +229,16 @@ export default function Records({
                         r.name
                       )}
                     </h3>
+                    {r.sheetId && (
+                      <p>
+                        {date(r.from)} – {date(r.to)} ·{" "}
+                        {state.services.find((x) => x.id === r.serviceId)?.name}{" "}
+                        ·{" "}
+                        {r.mode === "cash"
+                          ? "Só financeiro"
+                          : String(r.percent) + "% do serviço"}
+                      </p>
+                    )}
                     <p>
                       {kind === "works"
                         ? r.client
@@ -332,33 +344,43 @@ export default function Records({
                     </div>
                   </div>
                   <div className="record-actions">
-                    {kind === "measurements" && can("measurements.edit") && (
-                      <button
-                        onClick={() =>
-                          open("measurements", {
-                            ...r,
-                            status: "Aprovada",
-                            release:
-                              r.release === "Liberado"
-                                ? "Pendente"
-                                : "Liberado",
-                          })
-                        }
-                      >
-                        {r.release === "Liberado"
-                          ? "Rever liberação"
-                          : "Aprovar e liberar"}
-                      </button>
-                    )}
-                    {can(kind + ".edit") && (
-                      <button
-                        aria-label={`Editar ${r.name}`}
-                        onClick={() => open(kind, r)}
-                      >
-                        <Pencil size={15} />
-                        <span>Editar</span>
-                      </button>
-                    )}
+                    {kind === "measurements" &&
+                      !["Cancelada", "Rejeitada"].includes(String(r.status)) &&
+                      can("measurements.edit") && (
+                        <button
+                          onClick={() =>
+                            open("measurements", {
+                              ...r,
+                              status: "Aprovada",
+                              release:
+                                r.release === "Liberado"
+                                  ? "Pendente"
+                                  : "Liberado",
+                            })
+                          }
+                        >
+                          {r.release === "Liberado"
+                            ? r.sheetId
+                              ? "Rever liberação do boletim"
+                              : "Rever liberação"
+                            : r.sheetId
+                              ? "Aprovar e liberar boletim inteiro"
+                              : "Aprovar e liberar"}
+                        </button>
+                      )}
+                    {!(
+                      r.sheetId &&
+                      ["Cancelada", "Rejeitada"].includes(String(r.status))
+                    ) &&
+                      can(kind + ".edit") && (
+                        <button
+                          aria-label={`Editar ${r.name}`}
+                          onClick={() => open(kind, r)}
+                        >
+                          <Pencil size={15} />
+                          <span>Editar</span>
+                        </button>
+                      )}
                     {can(kind + ".create") &&
                       ["works", "services"].includes(kind) && (
                         <button
@@ -384,34 +406,36 @@ export default function Records({
                           Concluir
                         </button>
                       )}
-                    {kind === "measurements" && can("entries.create") && (
-                      <button
-                        onClick={() =>
-                          open("entries", {
-                            id: "",
-                            name: `Recebimento ${r.name}`,
-                            workId: r.workId,
-                            serviceId: r.serviceId,
-                            measurementId: r.id,
-                            type: "Entrada",
-                            amount: Math.max(
-                              0,
-                              num(r, "amount") -
-                                state.entries
-                                  .filter((e) => e.measurementId === r.id)
-                                  .reduce((a, e) => a + num(e, "amount"), 0),
-                            ),
-                            settled: 0,
-                            date: today(),
-                            due: today(),
-                            category: "Serviços",
-                          })
-                        }
-                      >
-                        Receber
-                      </button>
-                    )}
-                    {can(kind + ".delete") && (
+                    {kind === "measurements" &&
+                      r.status === "Aprovada" &&
+                      can("entries.create") && (
+                        <button
+                          onClick={() =>
+                            open("entries", {
+                              id: "",
+                              name: `Recebimento ${r.name}`,
+                              workId: r.workId,
+                              serviceId: r.serviceId,
+                              measurementId: r.id,
+                              type: "Entrada",
+                              amount: Math.max(
+                                0,
+                                num(r, "amount") -
+                                  state.entries
+                                    .filter((e) => e.measurementId === r.id)
+                                    .reduce((a, e) => a + num(e, "amount"), 0),
+                              ),
+                              settled: 0,
+                              date: today(),
+                              due: today(),
+                              category: "Serviços",
+                            })
+                          }
+                        >
+                          Receber
+                        </button>
+                      )}
+                    {!r.sheetId && can(kind + ".delete") && (
                       <button
                         className="danger-text"
                         aria-label={`Excluir ${r.name}`}

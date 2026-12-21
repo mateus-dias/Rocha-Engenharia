@@ -102,6 +102,11 @@ export default function Editor({
                         .map((r) => (
                           <option value={r.id} key={r.id}>
                             {r.name}
+                            {f.ref === "measurements"
+                              ? " · " +
+                                state.services.find((x) => x.id === r.serviceId)
+                                  ?.name
+                              : ""}
                           </option>
                         ))}
                   </select>
