@@ -10,6 +10,7 @@ export interface Context {
   remove: (kind: Kind, row: Row) => void;
   executeDelete: (kind: Kind, row: Row) => Promise<void>;
   duplicate: (kind: Kind, row: Row) => void;
+  adjust: (a: import("./domain/reprice").Adjustment) => Promise<void>;
   save: (kind: Kind, row: Row) => Promise<void>;
   notify: (s: string) => void;
   can: (s: string) => boolean;

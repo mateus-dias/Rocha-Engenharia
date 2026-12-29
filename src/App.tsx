@@ -1,3 +1,4 @@
+import { reprice } from "./domain/reprice";
 import Bulletin from "./components/Bulletin";
 import { commitSheet } from "./domain/bulletin";
 import { api } from "./cloud/client";
@@ -258,6 +259,20 @@ export default function App() {
           else setState(await cloudAction("delete", kind, row));
         },
         duplicate,
+        adjust: async (adjustment) => {
+          if (demoMode) await replace(reprice(state, adjustment, user));
+          else
+            setState(
+              (
+                await api({
+                  operation: "adjust",
+                  kind: "services",
+                  adjustment,
+                })
+              ).state,
+            );
+          notify("Alterações salvas.");
+        },
         save,
         notify,
         can,

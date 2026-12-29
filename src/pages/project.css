@@ -416,3 +416,71 @@ dialog:has(.rp-sheet) > .modal-head {
 .rp-row.measure details button {
   max-width: 100%;
 }
+
+.rp .quick-pencil {
+  padding: 5px;
+  vertical-align: middle;
+}
+.rp .quick-pencil svg {
+  margin: 0;
+}
+.rp-row details:has(+ .quick-pencil) {
+  display: inline-block;
+  max-width: 90%;
+}
+.rp-row:has(.quick-form) > div:has(.quick-form),
+.rp-bar > div:has(.quick-form) {
+  grid-column: 1/-1;
+  width: 100%;
+}
+.rp .quick-form {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  margin: 8px 0;
+  border: 1px solid #ced9ea;
+  background: #f7faff;
+  border-radius: 12px;
+  font: 15px/1.45 Arial;
+  color: #192538;
+  min-width: 0;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+}
+.rp .quick-form label {
+  display: block;
+  font-size: 15px;
+}
+.rp .quick-form input:not([type="checkbox"]) {
+  display: block;
+  width: min(100%, 480px);
+  font: 16px Arial;
+  padding: 10px;
+}
+.rp .quick-form input[type="checkbox"] {
+  width: auto;
+}
+.rp .quick-form button {
+  padding: 10px;
+  border: 1px solid #d8dfe8;
+  border-radius: 8px;
+}
+.rp .quick-form .primary {
+  background: #cf2929;
+  color: white;
+}
+.quick-list {
+  max-height: 290px;
+  overflow: auto;
+}
+.quick-list label {
+  padding: 10px;
+  border-top: 1px solid #dde2ea;
+}
+.rp .quick-form .rp-seg {
+  flex-wrap: wrap;
+  width: fit-content;
+}
+.quick-form [role="alert"] {
+  color: #ba1717;
+}

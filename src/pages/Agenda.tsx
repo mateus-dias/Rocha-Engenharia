@@ -1,6 +1,7 @@
+import { QuickEdit } from "./QuickEdit";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Pencil } from "lucide-react";
+
 import { useApp } from "../app-context";
 import { day, today, num, money, sum, type Row } from "../domain/models";
 import { activeServices, serviceStatus } from "../domain/rules";
@@ -141,6 +142,20 @@ export default function Agenda({ excel }: { excel: () => void }) {
               : key.replace(/^.*? · /, "") || "Cronograma"}{" "}
             <small>{all ? services.length : visible.length} serviços　⌄</small>
           </button>
+          {!all && (
+            <QuickEdit
+              key={key + "name"}
+              rows={items}
+              mode="grupo"
+              label={key.replace(/^.*? · /, "")}
+              renamed={(n) =>
+                choose(
+                  (key.includes(" · ") ? key.split(" · ")[0] + " · " : "") +
+                    titleOf(n),
+                )
+              }
+            />
+          )}
           <button className="rp-link rp-right" onClick={() => toggle(!values)}>
             {values ? "Ocultar valores" : "Ver valores"}
           </button>
@@ -196,7 +211,14 @@ export default function Agenda({ excel }: { excel: () => void }) {
             )}
             {values && (
               <div className="rp-bar">
-                Contratado nos serviços exibidos: <b>{money(sum(visible))}</b>
+                <div>
+                  Contrato da obra: <b>{money(num(db.works[0], "amount"))}</b>
+                  <QuickEdit rows={db.works} mode="obra" />
+                </div>
+                <div>
+                  Etapa completa: <b>{money(sum(items))}</b>
+                  <QuickEdit key={key} rows={items} mode="etapa" />
+                </div>
               </div>
             )}
             <div className="rp-row rp-head">
@@ -255,21 +277,19 @@ export default function Agenda({ excel }: { excel: () => void }) {
                         {s.start} – {s.end} · {s.scheduleSource}
                       </small>
                     </details>
+                    <QuickEdit rows={[s]} mode="nome" label={s.name} />
                     {values && (
                       <small>
-                        Contrato {money(a.cap)} · medido {money(a.used)} · saldo{" "}
-                        {money(a.left)}
+                        Contrato {money(a.cap)}
+                        <QuickEdit rows={[s]} mode="serviço" /> · medido{" "}
+                        {money(a.used)} · saldo {money(a.left)}
                       </small>
                     )}
                   </div>
-                  <button
-                    className="rp-link"
-                    disabled={!can("services.edit")}
-                    onClick={change}
-                  >
-                    {dates}
-                    {can("services.edit") && <Pencil size={13} />}
-                  </button>
+                  <div>
+                    <span className="rp-link">{dates}</span>
+                    <QuickEdit rows={[s]} mode="datas" />
+                  </div>
                   <div>
                     {+p.toFixed(2)}%
                     <div className={"rp-track " + color}>

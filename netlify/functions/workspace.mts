@@ -1,3 +1,4 @@
+import { reprice } from "../../src/domain/reprice";
 import { commitSheet } from "../../src/domain/bulletin";
 import { z } from "zod";
 import { authenticate } from "../../src/cloud/server";
@@ -35,7 +36,9 @@ export default async (request: Request) => {
         { status: 409 },
       );
     let next: State;
-    if (body.operation === "bulletin") {
+    if (body.operation === "adjust")
+      next = reprice(state, body.adjustment, user);
+    else if (body.operation === "bulletin") {
       next = commitSheet(state, body.sheet, user);
     } else if (body.operation === "replace") {
       if (user.role !== "Administrador")

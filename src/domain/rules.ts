@@ -79,11 +79,12 @@ export function reviewServices(allowed: State) {
         (b) =>
           b.workId === s.workId &&
           num(b, "amount") === num(s, "amount") &&
-          sum(
-            allowed.services.filter(
-              (x) => x.workId === s.workId && x.budgetId === b.id,
-            ),
-          ) === num(s, "amount"),
+          allowed.services
+            .filter((x) => x.workId === s.workId && x.budgetId === b.id)
+            .reduce(
+              (a, x) => a + Number(x.originalScheduleAmount ?? x.amount ?? 0),
+              0,
+            ) === num(s, "amount"),
       ) &&
       !allowed.purchases.some((x) => x.serviceId === s.id) &&
       !allowed.entries.some((x) => x.serviceId === s.id) &&
