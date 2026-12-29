@@ -52,7 +52,26 @@ export default function Editor({
           fail("");
           setBusy(true);
           try {
-            await save(value);
+            const next = { ...value };
+            if (kind === "services" && row.id) {
+              if (value.stage !== row.stage)
+                next.stageOverride = String(value.stage || "Sem etapa");
+              if (
+                (value.start !== row.start || value.end !== row.end) &&
+                value.plan &&
+                value.plan === row.plan
+              ) {
+                if (
+                  !confirm(
+                    "As datas mudaram. Substituir a curva planejada deste serviço por distribuição linear nas novas datas? Para editar a curva manualmente, cancele.",
+                  )
+                )
+                  return;
+                next.plan = "";
+                next.scheduleSource = "Reprogramado manualmente";
+              }
+            }
+            await save(next);
             close();
           } catch (e) {
             fail((e as Error).message);

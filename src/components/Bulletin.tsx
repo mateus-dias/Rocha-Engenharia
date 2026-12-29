@@ -1,3 +1,7 @@
+import { ProjectHeader, shortName } from "../pages/ProjectHeader";
+import { stages } from "../pages/Agenda";
+import { useMemo } from "react";
+import { date } from "../domain/models";
 import { useState, useRef, useCallback, useEffect } from "react";
 import { useApp } from "../app-context";
 import { type Row, money, today, num, sum } from "../domain/models";
@@ -17,13 +21,6 @@ const options = {
   cash: "Valor (R$) · só financeiro",
   linear: "Valor (R$) · confirmo preço uniforme e equivalência física",
 };
-const stage = (s: Row) =>
-  String(s.code || "")
-    .split(".")
-    .slice(0, 2)
-    .join(".") +
-  " " +
-  (s.stage || "Sem etapa");
 const fmt = (v: number) =>
   v.toLocaleString("pt-BR", { maximumFractionDigits: 6 });
 export default function Bulletin({
@@ -36,6 +33,14 @@ export default function Bulletin({
   close: () => void;
 }) {
   const { allowed: db, can } = useApp();
+  const stage = useMemo(() => stages(db.budgets), [db.budgets]);
+  const nextName = (id: unknown) =>
+    String(
+      1 +
+        db.measurements
+          .filter((m) => m.workId === id && /^\d{1,8}$/.test(m.name))
+          .reduce((n, m) => Math.max(n, Number(m.name)), 0),
+    ).padStart(2, "0");
   const old = row.sheetId
       ? db.measurements.filter((x) => x.sheetId === row.sheetId)
       : [],
@@ -43,7 +48,7 @@ export default function Bulletin({
   const [b, set] = useState<Sheet>(() => ({
     id: String(row.sheetId || ""),
     workId: String(row.workId || ""),
-    name: row.name,
+    name: row.name || nextName(row.workId),
     from: String(row.from || row.date),
     to: String(row.to || row.date),
     date: String(row.date),
@@ -65,7 +70,7 @@ export default function Bulletin({
         ? [
             {
               serviceId: String(row.serviceId),
-              mode: row.percent ? "period" : row.amount ? "cash" : "period",
+              mode: row.percent ? "period" : row.amount ? "cash" : "total",
               input: row.percent
                 ? String(row.percent)
                 : row.amount
@@ -81,6 +86,10 @@ export default function Bulletin({
     [busy, wait] = useState(false),
     [error, fail] = useState(""),
     [page, show] = useState(0);
+  const [dates, setDates] = useState(!b.workId),
+    [adding, add] = useState(!b.lines.length),
+    [review, check] = useState(locked || b.status === "Aprovada"),
+    [notes, note] = useState(!!b.notes);
   const dirty = useRef(false),
     saving = useRef(false);
   const exit = useCallback(() => {
@@ -190,8 +199,23 @@ export default function Bulletin({
         ),
       });
   }
-  async function submit() {
+  async function submit(b: Sheet) {
     if (saving.current) return;
+    if (
+      !stopped &&
+      (!b.name.trim() ||
+        !b.workId ||
+        !b.date ||
+        !b.from ||
+        !b.to ||
+        b.from > b.to ||
+        b.to > b.date ||
+        b.date > today())
+    ) {
+      setDates(true);
+      fail("Confira número, obra e datas do período.");
+      return;
+    }
     if (!stopped && rows.some((r) => r.error)) {
       fail("Confira os itens indicados antes de gravar.");
       return;
@@ -230,385 +254,508 @@ export default function Bulletin({
       saving.current = false;
     }
   }
+
+  const leave = () => {
+    if (
+      saving.current ||
+      (dirty.current && !confirm("Descartar alterações não salvas?"))
+    )
+      return false;
+    close();
+    return true;
+  };
   return (
-    <Modal
-      title={b.id ? "Editar boletim de medição" : "Novo boletim de medição"}
-      close={exit}
-    >
-      <style>
-        {
-          "dialog:has(.bm){width:1140px;padding:16px}.bm section{padding:12px 0;border-top:1px solid #ddd}.bm .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}.bm button{height:auto;white-space:normal;padding:7px}.bm label,.bm select,.bm input{min-width:0;max-width:100%}.bm .cells{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));gap:9px}.bm .bar button{text-align:left}.bm .foot{position:sticky;bottom:-16px;background:white;padding:9px 0;border-top:1px solid #ccc;z-index:3}.bm small{display:block;overflow-wrap:anywhere}.bm progress{accent-color:#087650;max-width:100%}.bm{overflow-wrap:anywhere}.bm .error{max-height:16vh;overflow:auto}"
-        }
-      </style>
-      <div className="bm">
-        <div className="cells">
-          <label>
-            Obra
-            <select
-              disabled={!!b.id}
-              value={b.workId}
-              onChange={(e) => {
-                if (
-                  !b.lines.length ||
-                  confirm("Trocar a obra e retirar os itens desta prévia?")
-                ) {
-                  patch({ workId: e.target.value, lines: [] });
-                  filter("");
-                  search("");
-                }
-              }}
+    <Modal title="Boletim de medição" close={exit}>
+      <div className="rp rp-sheet">
+        <ProjectHeader tab="Medições" w={work} leave={leave} />
+        <div className="rp-wrap">
+          <div className="rp-line">
+            <h2>Medição {b.name}</h2>
+            <button onClick={() => setDates(!dates)}>
+              {date(b.from)} a {date(b.to)}　⌄
+            </button>
+            <button
+              className="rp-link rp-right"
+              onClick={() => setDates(!dates)}
             >
-              <option value="" disabled>
-                Selecione a obra
-              </option>
-              {db.works.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Número da medição
-            <input
-              disabled={locked}
-              value={b.name}
-              onChange={(e) => patch({ name: e.target.value })}
-            />
-          </label>
-          {(["from", "to", "date"] as const).map((k, i) => (
-            <label key={k}>
-              {["Início do período", "Fim do período", "Data da medição"][i]}
-              <input
-                disabled={locked}
-                type="date"
-                value={b[k]}
-                onChange={(e) => patch({ [k]: e.target.value })}
-              />
-            </label>
-          ))}
-          <label>
-            Total esperado (R$) · opcional
-            <input
-              disabled={locked}
-              inputMode="decimal"
-              value={b.expected}
-              onChange={(e) => patch({ expected: e.target.value })}
-            />
-          </label>
-        </div>
-        {!locked && (
-          <>
-            <div className="bar">
-              Até a data final:{" "}
-              {[1, 7, 15, 0].map((n, i) => (
-                <button key={n} onClick={() => period(n)}>
-                  {["Dia", "7 dias", "15 dias", "Desde o dia 1"][i]}
-                </button>
-              ))}
-              <button
-                onClick={() =>
-                  patch({
-                    from: String(work?.start || b.from),
-                    to: today(),
-                    date: today(),
-                  })
-                }
-              >
-                Final · desde o início da obra
-              </button>
-            </div>
-            <p>
-              Escolha os serviços executados. Use 100% acumulado para medir só o
-              saldo restante. Percentuais e quantidades usam o valor
-              proporcional contratado, já com BDI quando incluído.
-            </p>
-            <div className="cells">
-              <label>
-                Buscar serviço
-                <input
-                  value={q}
-                  placeholder="Código ou nome"
-                  onChange={(e) => {
-                    search(e.target.value);
-                    show(0);
-                  }}
-                />
-              </label>
-              <label>
-                Etapa
-                <select
-                  value={group}
-                  onChange={(e) => {
-                    filter(e.target.value);
-                    show(0);
-                  }}
-                >
-                  <option value="">Todas</option>
-                  {[...new Set(services.map(stage))].map((x) => (
-                    <option key={x}>{x}</option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <div className="bar">
-              <label>
-                <input
-                  type="checkbox"
-                  checked={pending}
-                  onChange={(e) => {
-                    limit(e.target.checked);
-                    show(0);
-                  }}
-                />{" "}
-                Só com saldo
-              </label>
-              <b>{free.length} disponíveis</b>
-              {group && (
-                <button onClick={fill}>
-                  Medir saldos elegíveis da etapa filtrada
-                </button>
-              )}
-            </div>
-            <details open={!b.lines.length || !!q || !!group}>
-              <summary>Adicionar serviços</summary>
-              <div style={{ maxHeight: "24vh", overflow: "auto" }}>
-                {free.slice(page * 15, page * 15 + 15).map((s) => {
-                  const a = balance(s, ms);
-                  return (
-                    <div key={s.id} className="bar">
-                      <button
-                        disabled={a.left <= 0}
-                        onClick={() => {
-                          patch({
-                            lines: [
-                              ...b.lines,
-                              {
-                                serviceId: s.id,
-                                mode: a.unknown ? "cash" : "period",
-                                input: "",
-                              },
-                            ],
-                          });
-                          show(0);
-                        }}
-                      >
-                        + {s.code} {s.name} ·{" "}
-                        {a.left > 0 ? money(a.left) : "Sem saldo"}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-              <button disabled={!page} onClick={() => show(page - 1)}>
-                Anterior
-              </button>
-              <button
-                disabled={(page + 1) * 15 >= free.length}
-                onClick={() => show(page + 1)}
-              >
-                Próxima
-              </button>
-            </details>
-          </>
-        )}
-        {rows.map(({ s, l, c, error }) => {
-          if (!s)
-            return (
-              <p key={l.serviceId}>
-                Serviço indisponível{" "}
-                {!locked && (
-                  <button
-                    onClick={() =>
-                      patch({ lines: b.lines.filter((x) => x !== l) })
-                    }
-                  >
-                    Retirar
-                  </button>
-                )}
-              </p>
-            );
-          const a = balance(s, ms);
-          return (
-            <section key={s.id}>
-              <b>
-                {s.code} · {s.name}
-              </b>
-              <small>
-                Contrato {money(a.cap)} · {s.quantity} {s.unit} · unitário{" "}
-                {s.unitPriceDecimal || money(num(s, "unitPrice"))} · aprovado{" "}
-                {money(a.used)} · saldo {money(a.left)}
-              </small>
-              <small>
-                {a.unknown
-                  ? "Histórico físico não conciliado"
-                  : "Anterior " +
-                    fmt(a.prior) +
-                    "% · " +
-                    fmt(a.units) +
-                    " " +
-                    (s.unit || "") +
-                    " · restam " +
-                    fmt(100 - a.prior) +
-                    "%"}
-              </small>
+              Editar período e datas
+            </button>
+            <button aria-label="Fechar boletim" onClick={exit}>
+              ×
+            </button>
+          </div>
+          {dates && (
+            <div className="rp-box rp-pad">
+              {" "}
               <div className="cells">
                 <label>
-                  Entrada
+                  Obra
                   <select
-                    disabled={locked}
-                    value={l.mode}
-                    onChange={(e) =>
-                      update(l, {
-                        mode: e.target.value as Line["mode"],
-                        input: "",
-                      })
-                    }
+                    disabled={!!b.id}
+                    value={b.workId}
+                    onChange={(e) => {
+                      if (
+                        !b.lines.length ||
+                        confirm(
+                          "Trocar a obra e retirar os itens desta prévia?",
+                        )
+                      ) {
+                        patch({
+                          workId: e.target.value,
+                          name: nextName(e.target.value),
+                          lines: [],
+                        });
+                        add(true);
+                        show(0);
+                        filter("");
+                        search("");
+                      }
+                    }}
                   >
-                    {Object.entries(options).map(([k, v]) => (
-                      <option key={k} value={k}>
-                        {v}
+                    <option value="" disabled>
+                      Selecione a obra
+                    </option>
+                    {db.works.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.name}
                       </option>
                     ))}
                   </select>
                 </label>
                 <label>
-                  {options[l.mode]}
+                  Número da medição
                   <input
-                    inputMode="decimal"
                     disabled={locked}
-                    value={l.input}
-                    onChange={(e) => update(l, { input: e.target.value })}
+                    value={b.name}
+                    onChange={(e) => patch({ name: e.target.value })}
                   />
                 </label>
-                <div>
-                  <b>{c ? money(c.amount) : "—"}</b>
-                  {c && (
-                    <>
-                      <small>
-                        Saldo após {money(c.remaining)} ·{" "}
-                        {fmt((c.amount * 100) / a.cap)}% financeiro do item
-                      </small>
-                      {l.mode !== "cash" && (
-                        <>
-                          <progress value={c.acc} max={100} />
-                          <small>
-                            Período {fmt(c.percent)}% · {fmt(c.quantity)}{" "}
-                            {s.unit} · acumulado {fmt(c.acc)}% · restam{" "}
-                            {fmt(num(s, "quantity") - a.units - c.quantity)}{" "}
-                            {s.unit}
-                          </small>
-                        </>
-                      )}
-                    </>
-                  )}
-                </div>
+                {(["from", "to", "date"] as const).map((k, i) => (
+                  <label key={k}>
+                    {
+                      [
+                        "Início do período",
+                        "Fim do período",
+                        "Data da medição",
+                      ][i]
+                    }
+                    <input
+                      disabled={locked}
+                      type="date"
+                      value={b[k]}
+                      onChange={(e) => patch({ [k]: e.target.value })}
+                    />
+                  </label>
+                ))}
+                <label>
+                  Total esperado (R$) · opcional
+                  <input
+                    disabled={locked}
+                    inputMode="decimal"
+                    value={b.expected}
+                    onChange={(e) => patch({ expected: e.target.value })}
+                  />
+                </label>
               </div>
               {!locked && (
-                <div className="bar">
-                  {!a.unknown &&
-                    [25, 50, 75, 100].map((n) => (
-                      <button
-                        key={n}
-                        onClick={() =>
-                          update(l, { mode: "total", input: String(n) })
-                        }
-                      >
-                        {n === 100 ? "Medir saldo" : n + "% acumulado"}
+                <>
+                  <div className="bar">
+                    Até a data final:{" "}
+                    {[1, 7, 15, 0].map((n, i) => (
+                      <button key={n} onClick={() => period(n)}>
+                        {["Dia", "7 dias", "15 dias", "Desde o dia 1"][i]}
                       </button>
                     ))}
+                    <button
+                      onClick={() =>
+                        patch({
+                          from: String(work?.start || b.from),
+                          to: today(),
+                          date: today(),
+                        })
+                      }
+                    >
+                      Final · desde o início da obra
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+          <div className="rp-box">
+            <div className="rp-bar">
+              <b>Quanto de cada serviço está pronto até hoje?</b>
+              {!locked && (
+                <button
+                  className="rp-link rp-right chosen"
+                  onClick={() => add(!adding)}
+                >
+                  {adding ? "Fechar lista" : "＋ Adicionar serviço"}
+                </button>
+              )}
+            </div>
+            {adding && !locked && (
+              <>
+                <div className="rp-pad">
+                  {" "}
+                  <div className="cells">
+                    <label>
+                      Buscar serviço
+                      <input
+                        value={q}
+                        placeholder="Código ou nome"
+                        onChange={(e) => {
+                          search(e.target.value);
+                          show(0);
+                        }}
+                      />
+                    </label>
+                    <label>
+                      Etapa
+                      <select
+                        value={group}
+                        onChange={(e) => {
+                          filter(e.target.value);
+                          show(0);
+                        }}
+                      >
+                        <option value="">Todas</option>
+                        {[...new Set(services.map(stage))].map((x) => (
+                          <option key={x}>{x}</option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                  <div className="bar">
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={pending}
+                        onChange={(e) => {
+                          limit(e.target.checked);
+                          show(0);
+                        }}
+                      />{" "}
+                      Só com saldo
+                    </label>
+                    <b>{free.length} disponíveis</b>
+                    {group && (
+                      <button onClick={fill}>
+                        Medir saldos elegíveis da etapa filtrada
+                      </button>
+                    )}
+                  </div>
+                  <details open>
+                    <summary>Adicionar serviços</summary>
+                    <div style={{ maxHeight: "24vh", overflow: "auto" }}>
+                      {free.slice(page * 15, page * 15 + 15).map((s) => {
+                        const a = balance(s, ms);
+                        return (
+                          <div key={s.id} className="bar">
+                            <button
+                              disabled={a.left <= 0}
+                              onClick={() => {
+                                patch({
+                                  lines: [
+                                    ...b.lines,
+                                    {
+                                      serviceId: s.id,
+                                      mode: a.unknown ? "cash" : "total",
+                                      input: "",
+                                    },
+                                  ],
+                                });
+                                show(0);
+                                add(false);
+                              }}
+                            >
+                              + {s.code} {s.name} ·{" "}
+                              {a.left > 0 ? money(a.left) : "Sem saldo"}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <button disabled={!page} onClick={() => show(page - 1)}>
+                      Anterior
+                    </button>
+                    <button
+                      disabled={(page + 1) * 15 >= free.length}
+                      onClick={() => show(page + 1)}
+                    >
+                      Próxima
+                    </button>
+                  </details>
+                </div>
+              </>
+            )}
+
+            {rows.map(({ s, l, c, error }, i) => {
+              if (!s)
+                return (
                   <button
+                    key={l.serviceId}
                     onClick={() =>
                       patch({ lines: b.lines.filter((x) => x !== l) })
                     }
                   >
-                    Retirar item
+                    Retirar serviço indisponível
                   </button>
+                );
+              const a = balance(s, ms);
+              return (
+                <div key={s.id}>
+                  {(!i ||
+                    !rows[i - 1].s ||
+                    stage(rows[i - 1].s) !== stage(s)) && (
+                    <div className="rp-row measure rp-head">
+                      <span>{stage(s).replace(/^.*? · /, "")}</span>
+                      <span>Contratado</span>
+                      <span>Já medido</span>
+                      <span>
+                        {l.mode === "total" ? "Pronto até hoje" : "Entrada"}
+                      </span>
+                      <span>Nesta medição</span>
+                    </div>
+                  )}
+                  <div className="rp-row measure">
+                    <div>
+                      <b title={s.name}>{shortName(s)}</b>
+                      {!locked && (
+                        <div>
+                          <button
+                            className="rp-link"
+                            onClick={() =>
+                              update(l, {
+                                mode: a.unknown
+                                  ? "cash"
+                                  : l.mode === "total"
+                                    ? "qty"
+                                    : "total",
+                                input: "",
+                              })
+                            }
+                          >
+                            {a.unknown
+                              ? "Medir por valor"
+                              : l.mode === "total"
+                                ? "Medir por quantidade"
+                                : "Medir por percentual acumulado"}
+                          </button>
+                          <details>
+                            <summary>Opções</summary>
+                            <small>
+                              {s.code} · {s.name} · {s.quantity} {s.unit}
+                            </small>
+                            <select
+                              aria-label="Forma de lançamento"
+                              value={l.mode}
+                              onChange={(e) =>
+                                update(l, {
+                                  mode: e.target.value as Line["mode"],
+                                  input: "",
+                                })
+                              }
+                            >
+                              {Object.entries(options).map(([k, v]) => (
+                                <option key={k} value={k}>
+                                  {v}
+                                </option>
+                              ))}
+                            </select>
+                            {!a.unknown && (
+                              <button
+                                onClick={() =>
+                                  update(l, { mode: "total", input: "100" })
+                                }
+                              >
+                                Medir saldo
+                              </button>
+                            )}
+                            <button
+                              onClick={() =>
+                                patch({ lines: b.lines.filter((x) => x !== l) })
+                              }
+                            >
+                              Retirar item
+                            </button>
+                          </details>
+                        </div>
+                      )}
+                    </div>
+                    <span>
+                      <small className="rp-mobile">Contratado</small>
+                      {money(a.cap)}
+                    </span>
+                    <span>
+                      <small className="rp-mobile">Já medido</small>
+                      {a.unknown ? money(a.used) : fmt(a.prior) + "%"}
+                    </span>
+                    <label>
+                      <small className={l.mode === "total" ? "rp-mobile" : ""}>
+                        {l.mode === "total"
+                          ? "Pronto até hoje"
+                          : options[l.mode]}
+                      </small>
+                      <span className="rp-input">
+                        <input
+                          aria-label={options[l.mode]}
+                          disabled={locked}
+                          inputMode="decimal"
+                          value={l.input}
+                          onChange={(e) => update(l, { input: e.target.value })}
+                        />
+                        {l.mode === "qty"
+                          ? s.unit
+                          : l.mode === "period" || l.mode === "total"
+                            ? "%"
+                            : "R$"}
+                      </span>
+                    </label>
+                    <b>
+                      <small className="rp-mobile">Nesta medição</small>
+                      {c ? money(c.amount) : "—"}
+                    </b>
+                  </div>
+                  {error && l.input && <div className="error">{error}</div>}
                 </div>
-              )}
-              {error && l.input && <p className="error">{error}</p>}
-            </section>
-          );
-        })}
-        <div className="cells">
-          <label>
-            Situação
-            <select
-              value={b.status}
-              onChange={(e) =>
-                patch({
-                  status: e.target.value as Sheet["status"],
-                  release:
-                    e.target.value === "Aprovada" ? b.release : "Pendente",
-                })
-              }
-            >
-              {!locked && <option>Rascunho</option>}
-              <option>Aprovada</option>
-              {b.id && can("measurements.delete") && <option>Cancelada</option>}
-              {b.id && !locked && can("measurements.delete") && (
-                <option>Rejeitada</option>
-              )}
-            </select>
-          </label>
-          <label>
-            Liberação
-            <select
-              disabled={b.status !== "Aprovada"}
-              value={b.release}
-              onChange={(e) =>
-                patch({ release: e.target.value as Sheet["release"] })
-              }
-            >
-              <option>Pendente</option>
-              <option>Liberado</option>
-            </select>
-          </label>
-          {b.release === "Liberado" && (
+              );
+            })}
+            <div className="rp-bar">
+              <small>100% significa que o serviço inteiro foi concluído.</small>
+              <b className="rp-right">Total da medição</b>
+              <h2>{money(total)}</h2>
+            </div>
+          </div>
+          {diff && <p>Diferença para o esperado: {diff}</p>}
+          {review && (
+            <div className="rp-box rp-pad">
+              <h2>
+                Revisão · {b.lines.length} serviços · {money(total)}
+              </h2>
+              <p>
+                {work?.name} · Data da medição: {date(b.date)}
+              </p>
+              <p>
+                Saldo da obra após aprovação:{" "}
+                {money(num(work || row, "amount") - approved - total)}. Aprovar
+                não registra recebimento.
+              </p>{" "}
+              <div className="cells">
+                <label>
+                  Situação
+                  <select
+                    value={b.status}
+                    onChange={(e) =>
+                      patch({
+                        status: e.target.value as Sheet["status"],
+                        release:
+                          e.target.value === "Aprovada"
+                            ? b.release
+                            : "Pendente",
+                      })
+                    }
+                  >
+                    {!locked && <option>Rascunho</option>}
+                    <option>Aprovada</option>
+                    {b.id && can("measurements.delete") && (
+                      <option>Cancelada</option>
+                    )}
+                    {b.id && !locked && can("measurements.delete") && (
+                      <option>Rejeitada</option>
+                    )}
+                  </select>
+                </label>
+                <label>
+                  Liberação
+                  <select
+                    disabled={b.status !== "Aprovada"}
+                    value={b.release}
+                    onChange={(e) =>
+                      patch({ release: e.target.value as Sheet["release"] })
+                    }
+                  >
+                    <option>Pendente</option>
+                    <option>Liberado</option>
+                  </select>
+                </label>
+                {b.release === "Liberado" && (
+                  <label>
+                    Data de autorização
+                    <input
+                      type="date"
+                      value={b.releasedOn}
+                      onChange={(e) => patch({ releasedOn: e.target.value })}
+                    />
+                  </label>
+                )}
+              </div>
+            </div>
+          )}
+          {(notes || stopped) && (
             <label>
-              Data de autorização
-              <input
-                type="date"
-                value={b.releasedOn}
-                onChange={(e) => patch({ releasedOn: e.target.value })}
+              {stopped ? "Motivo obrigatório" : "Observações"}
+              <textarea
+                value={b.notes}
+                onChange={(e) => patch({ notes: e.target.value })}
               />
             </label>
           )}
-          <label>
-            {stopped ? "Motivo obrigatório" : "Observações"}
-            <textarea
-              value={b.notes}
-              onChange={(e) => patch({ notes: e.target.value })}
-            />
-          </label>
-        </div>
-        <div className="foot">
-          <b>
-            {rows.length} itens · {money(total)}
-          </b>{" "}
-          · diferença: {diff || "—"}
-          <small>
-            Impacto financeiro na obra{" "}
-            {work?.amount
-              ? fmt((total * 100) / num(work, "amount")) + "%"
-              : "—"}{" "}
-            · saldo da obra após aprovação{" "}
-            {money(num(work || row, "amount") - approved - total)}
-          </small>
           {error && (
             <p role="alert" className="error">
               {error}
             </p>
           )}
-          <button className="primary" disabled={busy} onClick={submit}>
-            {busy
-              ? "Salvando…"
-              : b.status === "Rascunho"
-                ? "Salvar rascunho"
-                : b.status === "Aprovada"
-                  ? "Confirmar boletim"
-                  : "Confirmar encerramento"}
-          </button>
+          <div className="rp-line">
+            <button className="rp-link" onClick={() => note(!notes)}>
+              ＋ Observações
+            </button>
+            {!locked && !review && (
+              <button
+                className="rp-right"
+                disabled={busy}
+                onClick={() =>
+                  submit({ ...b, status: "Rascunho", release: "Pendente" })
+                }
+              >
+                Salvar rascunho
+              </button>
+            )}
+            {review ? (
+              <button
+                className="primary rp-right"
+                disabled={busy}
+                onClick={() => submit(b)}
+              >
+                {stopped
+                  ? "Confirmar encerramento"
+                  : b.status === "Rascunho"
+                    ? "Salvar rascunho"
+                    : "Confirmar boletim"}
+              </button>
+            ) : (
+              <button
+                className="primary"
+                disabled={busy}
+                onClick={() => {
+                  if (!b.lines.length || rows.some((r) => r.error)) {
+                    fail("Selecione e preencha os serviços antes de revisar.");
+                    return;
+                  }
+                  patch({ status: "Aprovada" });
+                  check(true);
+                  add(false);
+                  requestAnimationFrame(() =>
+                    document
+                      .querySelector(".rp-sheet .rp-line:last-child")
+                      ?.scrollIntoView({ block: "end" }),
+                  );
+                }}
+              >
+                Revisar medição　→
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </Modal>
