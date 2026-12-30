@@ -17,6 +17,7 @@ export interface Row {
   [key: string]: string | number | boolean | undefined;
 }
 export interface State {
+  documents?: Row[];
   version: 1;
   revision?: 2;
   stock: Row[];

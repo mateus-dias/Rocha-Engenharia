@@ -1,3 +1,4 @@
+import Documents from "./Documents";
 import { ProjectHeader } from "./ProjectHeader";
 import Agenda from "./Agenda";
 import { insights } from "../assistant/insights";
@@ -321,6 +322,8 @@ export default function Work() {
                 excel={() => change({ tab: "Cronograma", view: "excel" })}
               />
             )
+          ) : tab === "Documentos" ? (
+            <Documents key={id + location.search} />
           ) : tab === "Diário" ? (
             <Diary />
           ) : tab === "Orçamentos" ? (

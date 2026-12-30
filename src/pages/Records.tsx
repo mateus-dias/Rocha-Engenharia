@@ -229,6 +229,20 @@ export default function Records({
                         r.name
                       )}
                     </h3>
+                    {state.documents?.some(
+                      (d) => !d.removing && d.kind === kind && d.ref === r.id,
+                    ) && (
+                      <Link
+                        to={
+                          "/obras/" +
+                          r.workId +
+                          "?tab=Documentos&ref=" +
+                          encodeURIComponent(r.id)
+                        }
+                      >
+                        Ver documentos vinculados
+                      </Link>
+                    )}
                     {r.sheetId && (
                       <p>
                         {date(r.from)} – {date(r.to)} ·{" "}

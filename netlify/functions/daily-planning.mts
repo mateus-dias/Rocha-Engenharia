@@ -1,3 +1,4 @@
+import { reminder } from "../../src/domain/documents";
 import type { Config } from "@netlify/functions";
 import { serviceClient } from "../../src/cloud/server";
 import { type State, type Row } from "../../src/domain/models";
@@ -90,6 +91,16 @@ export default async () => {
     (u) => u.status === "Ativo" && subscriptions(u).length,
   )) {
     const view = accessibleState(committed, user);
+    for (const w of view.works) {
+      const alert = reminder(w, view.documents || [], date);
+      if (alert && [30, 15, 7, 0].includes(alert.days))
+        await sendPush(
+          user,
+          "Documentos da obra",
+          alert.text,
+          "docs-" + w.id + "-" + date,
+        ).catch(() => null);
+    }
     const reports = view.history.filter(
       (h) => h.agentReport && h.date === date,
     );

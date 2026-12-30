@@ -1,3 +1,4 @@
+import { storage, changeDocs } from "../../src/cloud/documents";
 import { reprice } from "../../src/domain/reprice";
 import { commitSheet } from "../../src/domain/bulletin";
 import { z } from "zod";
@@ -21,7 +22,8 @@ export default async (request: Request) => {
     const text = await request.text();
     if (text.length > 4_000_000) throw Error("Operação excede 4 MB.");
     const body = JSON.parse(text),
-      { db, state, user, auth, revision } = await authenticate(request);
+      ctx = await authenticate(request),
+      { db, state, user, auth, revision } = ctx;
     if (body.operation === "load")
       return Response.json(
         { state: accessibleState(state, user), revision },
@@ -36,7 +38,11 @@ export default async (request: Request) => {
         { status: 409 },
       );
     let next: State;
-    if (body.operation === "adjust")
+    let uploaded = "",
+      remove = "";
+    if (body.operation === "documents") {
+      ({ next, uploaded, remove } = await changeDocs(ctx, body));
+    } else if (body.operation === "adjust")
       next = reprice(state, body.adjustment, user);
     else if (body.operation === "bulletin") {
       next = commitSheet(state, body.sheet, user);
@@ -48,6 +54,7 @@ export default async (request: Request) => {
       next = parseBackup(JSON.stringify(body.state));
       // Backup não pode criar acesso ou substituir IDs de autenticação.
       next.users = state.users;
+      next.documents = state.documents || [];
       next.history.push({
         id: crypto.randomUUID(),
         name: "Importação/restauração revisada pelo administrador",
@@ -117,10 +124,28 @@ export default async (request: Request) => {
         else throw Error("Operação inválida.");
       }
     }
-    if (JSON.stringify(next).length > 4_000_000)
+    if (state.documents?.length && body.operation !== "documents") {
+      for (const d of state.documents) {
+        if (!next.works.some((w) => w.id === d.workId))
+          throw Error("Preserve a obra com documentos anexados.");
+        if (
+          d.ref &&
+          ["measurements", "entries", "invoices", "purchases"].includes(
+            String(d.kind),
+          ) &&
+          !next[d.kind as Kind].some(
+            (r) => r.id === d.ref && r.workId === d.workId,
+          )
+        )
+          throw Error("Registro vinculado a documento. Preserve o vínculo.");
+      }
+    }
+    if (JSON.stringify(next).length > 4_000_000) {
+      if (uploaded) await (await storage(ctx)).remove([uploaded]);
       throw Error(
         "Ambiente acima do limite transacional de 4 MB. Exporte/arquive anexos antes de adicionar novos.",
       );
+    }
     next.users = next.users.map(({ password: _, ...u }) => u as Row);
     const { data, error } = await db.rpc("rocha_commit", {
       expected_revision: revision,
@@ -131,19 +156,39 @@ export default async (request: Request) => {
           ? "bulletin:measurements"
           : body.operation + ":" + (body.kind || "backup"),
     });
+    if (error && uploaded && error.message.includes("revision_conflict"))
+      await (await storage(ctx)).remove([uploaded]);
     if (error)
       throw Error(
         error.message.includes("revision_conflict")
           ? "Os dados mudaram. Atualize antes de salvar."
           : "Não foi possível gravar no banco.",
       );
+    let currentRevision = Number(data);
+    if (remove) {
+      const deleted = await (await storage(ctx)).remove([remove]);
+      if (!deleted.error) {
+        next.documents = next.documents?.filter((d) => d.path !== remove);
+        const done = await db.rpc("rocha_commit", {
+          expected_revision: currentRevision,
+          next_data: next,
+          actor_id: auth.id,
+          action_name: "documents:removed",
+        });
+        if (!done.error) currentRevision = Number(done.data);
+        else
+          throw Error(
+            "Arquivo removido. Atualize a página e conclua a limpeza.",
+          );
+      }
+    }
     return Response.json(
       {
         state: accessibleState(
           next,
           next.users.find((u) => u.id === user.id) || user,
         ),
-        revision: Number(data),
+        revision: currentRevision,
       },
       { headers: { "Cache-Control": "no-store" } },
     );

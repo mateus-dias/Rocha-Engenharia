@@ -1,3 +1,4 @@
+import { allowedDocs } from "../domain/documents";
 import { Link, useNavigate } from "react-router-dom";
 import { useApp } from "../app-context";
 import type { Row } from "../domain/models";
@@ -54,6 +55,7 @@ export function ProjectHeader({
     "Financeiro",
     "Compras",
     "Diário",
+    ...(allowedDocs(user) ? ["Documentos"] : []),
   ];
   return (
     <>

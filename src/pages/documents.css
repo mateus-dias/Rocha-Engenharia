@@ -1,0 +1,181 @@
+.docs .rp-box,
+.docs.note {
+  padding: 24px;
+}
+.docs button:not(.rp-link, .primary) {
+  background: white;
+  color: #192538;
+  border: 1px solid #dde2ea;
+  border-radius: 8px;
+  padding: 9px;
+}
+.docs button svg {
+  vertical-align: middle;
+}
+.docs .primary {
+  background: #c40009;
+  color: white;
+}
+.doc-filter,
+.doc-row {
+  display: grid;
+  align-items: center;
+  gap: 12px;
+  grid-template-columns: 3fr 1fr 1fr;
+  margin-bottom: 15px;
+}
+.doc-filter button {
+  text-align: left;
+  min-height: 44px;
+}
+.doc-row {
+  grid-template-columns: 2fr 1.1fr 1.1fr 1fr 110px;
+  padding: 15px 0;
+  border-top: 1px solid #e6eaf0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.doc-row.headings {
+  border: none;
+  color: #435169;
+  font-size: 14px;
+}
+.doc-row button.doc-name {
+  display: flex;
+  text-align: left;
+  align-items: center;
+  gap: 12px;
+  border: none;
+  padding: 0;
+  font-weight: bold;
+}
+.docs small {
+  display: block;
+  margin-top: 5px;
+}
+.doc-name svg {
+  flex-shrink: 0;
+}
+.docs.note {
+  max-width: 540px;
+  margin: auto;
+}
+.docs fieldset {
+  border: none;
+  min-width: 0;
+  display: grid;
+  gap: 16px;
+  padding: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.docs label {
+  display: block;
+  color: #162339;
+}
+.docs input:not([type="checkbox"]),
+.docs select,
+.docs textarea {
+  width: 100%;
+  min-width: 0;
+  font: 16px Arial;
+  background: white;
+  border: 1px solid #d5dae1;
+  border-radius: 8px;
+  padding: 11px;
+}
+.doc-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.doc-buttons label {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 18px 5px;
+  border: 1px solid #dae1eb;
+  border-radius: 10px;
+  cursor: pointer;
+  position: relative;
+}
+.doc-buttons input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.doc-ai {
+  background: #eaf4ff;
+  color: #1745a8;
+  border-radius: 9px;
+  padding: 14px;
+}
+.docs [role="alert"] {
+  color: #bd1820;
+}
+.docs summary {
+  cursor: pointer;
+  color: #38597e;
+}
+.docs .rp-line > * {
+  min-width: 0;
+}
+.docs .rp-bar .rp-line {
+  width: 100%;
+}
+.docs .rp-bar .rp-line select {
+  width: auto;
+  max-width: 100%;
+}
+@media (max-width: 790px) {
+  .docs .rp-box,
+  .docs.note {
+    padding: 14px;
+  }
+  .doc-row.headings {
+    display: none;
+  }
+  .doc-filter,
+  .doc-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    font-size: 14px;
+  }
+  .doc-filter input,
+  .doc-name {
+    grid-column: 1/-1;
+  }
+  .docs .rp-line .primary {
+    margin-left: auto;
+  }
+  .docs.note h2 {
+    font-size: 19px;
+  }
+  .docs .rp-bar span {
+    width: 100%;
+  }
+}
+
+@media (max-width: 790px) {
+  .rp:has(.docs.note) > .rp-wrap:has(.rp-tabs) {
+    display: none;
+  }
+  .rp:has(.docs.note) .rp-top {
+    margin-bottom: 8px;
+  }
+  .rp .docs.note fieldset {
+    gap: 10px;
+  }
+  .rp .docs.note .primary {
+    padding: 13px;
+  }
+  .rp .docs.note .doc-buttons label {
+    padding: 12px 4px;
+  }
+  .rp:has(.docs) .rp-top span {
+    margin-right: 10%;
+  }
+  .rp:has(.docs) .rp-top {
+    gap: 9px;
+  }
+}

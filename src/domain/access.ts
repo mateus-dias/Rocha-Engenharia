@@ -1,3 +1,4 @@
+import { allowedDocs } from "./documents";
 import { kinds, type State, type Row } from "./models";
 export function accessibleState(state: State, user: Row): State {
   const next = structuredClone(state);
@@ -14,6 +15,9 @@ export function accessibleState(state: State, user: Row): State {
     if (["works", "users", "contacts", "quotations"].includes(k)) continue;
     next[k] = (next[k] || []).filter((r) => ids.has(String(r.workId)));
   }
+  next.documents = allowedDocs(user)
+    ? (state.documents || []).filter((d) => ids.has(String(d.workId)))
+    : [];
   next.history = next.history.filter((r) => ids.has(String(r.workId)));
   if (user.role === "Cliente") {
     next.contacts = [];

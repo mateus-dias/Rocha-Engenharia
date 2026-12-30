@@ -1,3 +1,4 @@
+import { docAnswer } from "../domain/documents";
 import { insights } from "../assistant/insights";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -165,7 +166,9 @@ export default function Assistant() {
     ]);
     try {
       let answer: Answer;
-      if (demoMode)
+      const lookup = docAnswer(text, ctx.allowed);
+      if (lookup) answer = lookup;
+      else if (demoMode)
         answer = localAnswer(text, ctx.state, ctx.user, pending, "");
       else {
         answer = await request({

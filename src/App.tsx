@@ -259,6 +259,12 @@ export default function App() {
           else setState(await cloudAction("delete", kind, row));
         },
         duplicate,
+        documentAction: async (data) => {
+          setState(
+            (await api({ operation: "documents", kind: "works", ...data }))
+              .state,
+          );
+        },
         adjust: async (adjustment) => {
           if (demoMode) await replace(reprice(state, adjustment, user));
           else
